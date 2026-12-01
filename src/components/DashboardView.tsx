@@ -17,10 +17,12 @@ import {
 } from 'lucide-react';
 import { Finca, ProductoInventario, MovimientoCaja, Recoleccion, Venta } from '../types';
 import { VoiceHelpButton } from './VoiceHelpButton';
+import { CacaoMarketBanner } from './CacaoMarketBanner';
 import { ActiveTab } from './Navbar';
 
 /** Propiedades que recibe la vista principal del dashboard */
 interface DashboardViewProps {
+  authToken?: string;
   fincas: Finca[];
   inventario: ProductoInventario[];
   caja: MovimientoCaja[];
@@ -34,6 +36,7 @@ interface DashboardViewProps {
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
+  authToken,
   fincas,
   inventario,
   caja,
@@ -52,6 +55,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const kilosBaba = recolecciones.reduce((acc, curr) => acc + (curr.kilosSecoObtenidos ?? curr.kilosBaba), 0);
   const kilosMalEstado = recolecciones.reduce((acc, curr) => acc + (curr.kilosMalEstado || 0), 0);
   const totalVentas = ventas.reduce((acc, curr) => acc + curr.totalVenta, 0);
+  const ultimaVenta =
+    ventas
+      .filter((v) => v.estadoVenta !== 'anulada' && v.precioPorKg > 0)
+      .slice()
+      .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())[0] ?? null;
   const ingresosTotal = caja.filter((m) => m.tipo === 'ingreso').reduce((acc, curr) => acc + curr.monto, 0);
   const egresosTotal = caja.filter((m) => m.tipo === 'egreso').reduce((acc, curr) => acc + curr.monto, 0);
   const saldoCaja = ingresosTotal - egresosTotal;
@@ -102,23 +110,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Configuración de las tarjetas de indicadores clave (KPIs)
   const kpiCards = [
     {
-      title: 'Inventario total',
+      title: 'Bodega disponible hoy',
       value: `${totalKilosInventario} Kg`,
-      subtitle: `${kilosSecoPremium || totalKilosInventario} Kg de cacao listo`,
+      subtitle: totalKilosInventario > 0 ? 'Cacao guardado sin vender' : 'Sin kilos guardados en bodega',
       icon: Scale,
       color: 'amber'
     },
     {
       title: 'Fincas',
       value: `${fincas.length}`,
-      subtitle: `${kilosBaba} Kg listos · ${kilosMalEstado} Kg mal estado`,
+      subtitle: `Histórico: ${kilosBaba} Kg buenos · ${kilosMalEstado} Kg malos`,
       icon: Sprout,
       color: 'emerald'
     },
     {
-      title: 'Caja',
+      title: 'Saldo en caja',
       value: formatCOP(saldoCaja),
-      subtitle: `Ventas: ${formatCOP(totalVentas)}`,
+      subtitle:
+        egresosTotal > 0
+          ? `Ingresos ${formatCOP(ingresosTotal)} · Gastos ${formatCOP(egresosTotal)}`
+          : `Ventas cobradas: ${formatCOP(ingresosTotal)}`,
       icon: Wallet,
       color: 'slate'
     }
@@ -181,6 +192,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           />
         </div>
       </div>
+
+      {/* Semáforo diario de ventana de venta (Bolsa NY + TRM + lógica asimétrica) */}
+      <CacaoMarketBanner
+        authToken={authToken}
+        kilosListos={kilosSecoPremium || totalKilosInventario}
+        ultimaVenta={ultimaVenta}
+        onOpenQuickSaleModal={onOpenQuickSaleModal}
+      />
 
       {/* Tarjetas de indicadores clave (Inventario, Fincas y Caja) */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -21,6 +21,7 @@ import mysql from 'mysql2/promise';
 import type { RowDataPacket } from 'mysql2/promise';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ensureMarketHistoryTable, getCacaoMarketForecast } from './cacaoMarket';
 
 // -----------------------------------------------------------------------------
 // Carga manual de variables de entorno desde el archivo `.env` en la raíz
@@ -868,26 +869,35 @@ app.post('/api/ventas', auth, async (req: AuthRequest, res) => {
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
+    const ventaDirecta = Boolean(body.ventaDirecta);
     const estadoCalidad = body.estadoCalidad === 'mal_estado' ? 'mal_estado' : 'buen_estado';
     const tipoProductoNormalizado =
       estadoCalidad === 'mal_estado'
         ? 'cacao_seco_corriente'
         : (body.tipoProducto || 'cacao_seco_premium');
-    const [inventarioRows] = await connection.execute<RowDataPacket[]>(
-      `SELECT * FROM inventarios
-       WHERE id_finca=? AND estado_calidad=?
-       ORDER BY (codigo_tipo_producto = ?) DESC, cantidad_kg DESC
-       LIMIT 1`,
-      [Number(body.fincaId), estadoCalidad, tipoProductoNormalizado]
-    );
-    const inventario = inventarioRows[0];
-    if (!inventario || Number(inventario.cantidad_kg) < kilos) {
-      throw new Error('Inventario insuficiente para registrar la venta.');
+
+    let inventario: RowDataPacket | undefined;
+    let tipoProductoVenta = tipoProductoNormalizado;
+
+    if (!ventaDirecta) {
+      const [inventarioRows] = await connection.execute<RowDataPacket[]>(
+        `SELECT * FROM inventarios
+         WHERE id_finca=? AND estado_calidad=?
+         ORDER BY (codigo_tipo_producto = ?) DESC, cantidad_kg DESC
+         LIMIT 1`,
+        [Number(body.fincaId), estadoCalidad, tipoProductoNormalizado]
+      );
+      inventario = inventarioRows[0];
+      if (!inventario || Number(inventario.cantidad_kg) < kilos) {
+        throw new Error('Inventario insuficiente para registrar la venta.');
+      }
+      tipoProductoVenta = String(inventario.codigo_tipo_producto || tipoProductoNormalizado);
     }
-    const tipoProductoVenta = String(inventario.codigo_tipo_producto || tipoProductoNormalizado);
+
     let clienteId = body.clienteId ? Number(body.clienteId) : null;
     if (!Number.isInteger(clienteId)) clienteId = null;
     const comprobante = body.comprobanteNumero || `FAC-${Date.now()}`;
+    const notasVenta = body.notas || (ventaDirecta ? 'Venta directa (sin pasar por bodega)' : null);
     const [ventaResult] = await connection.execute<mysql.ResultSetHeader>(
       `INSERT INTO ventas
        (id_finca,id_cliente,cliente_nombre_libre,cliente_documento_libre,id_usuario_registra,fecha_venta,codigo_tipo_producto,estado_calidad_vendido,kilos_vendidos,precio_por_kg,total_venta,metodo_pago,estado_pago,comprobante_numero,notas)
@@ -895,16 +905,18 @@ app.post('/api/ventas', auth, async (req: AuthRequest, res) => {
       [Number(body.fincaId), clienteId, body.clienteNombre || 'Cliente', body.clienteDocumento || null, req.user!.id,
        body.fecha ? new Date(`${body.fecha}T12:00:00`) : new Date(), tipoProductoVenta,
        estadoCalidad, kilos, precio, kilos * precio, body.metodoPago || 'efectivo',
-       body.pagado === false ? 'pendiente' : 'pagado', comprobante, body.notas || null]
+       body.pagado === false ? 'pendiente' : 'pagado', comprobante, notasVenta]
     );
-    await connection.execute(
-      'UPDATE inventarios SET cantidad_kg=cantidad_kg-?,cantidad_vendida_kg=cantidad_vendida_kg+? WHERE id_inventario=?',
-      [kilos, kilos, inventario.id_inventario]
-    );
-    await connection.execute(
-      'INSERT INTO movimientos_inventario (id_inventario,id_usuario_registra,id_venta,tipo,cantidad_kg,observacion) VALUES (?,?,?,?,?,?)',
-      [inventario.id_inventario, req.user!.id, ventaResult.insertId, 'salida_venta', -kilos, 'Venta registrada desde AppCacao']
-    );
+    if (!ventaDirecta && inventario) {
+      await connection.execute(
+        'UPDATE inventarios SET cantidad_kg=cantidad_kg-?,cantidad_vendida_kg=cantidad_vendida_kg+? WHERE id_inventario=?',
+        [kilos, kilos, inventario.id_inventario]
+      );
+      await connection.execute(
+        'INSERT INTO movimientos_inventario (id_inventario,id_usuario_registra,id_venta,tipo,cantidad_kg,observacion) VALUES (?,?,?,?,?,?)',
+        [inventario.id_inventario, req.user!.id, ventaResult.insertId, 'salida_venta', -kilos, 'Venta registrada desde AppCacao']
+      );
+    }
     await connection.execute(
       `INSERT INTO cajas_diarias (id_finca,fecha,saldo_inicial) VALUES (?,?,0)
        ON DUPLICATE KEY UPDATE saldo_inicial=saldo_inicial`,
@@ -923,7 +935,7 @@ app.post('/api/ventas', auth, async (req: AuthRequest, res) => {
       await connection.execute(
         'INSERT INTO movimientos_caja (id_caja,id_usuario_registra,id_venta,tipo,categoria,concepto,monto,referencia) VALUES (?,?,?,?,?,?,?,?)',
         [cajaId, req.user!.id, ventaResult.insertId, 'ingreso', 'venta_cacao',
-         `Venta ${kilos} Kg cacao`, kilos * precio, comprobante]
+         ventaDirecta ? `Venta directa ${kilos} Kg cacao` : `Venta ${kilos} Kg cacao`, kilos * precio, comprobante]
       );
     }
     await connection.commit();
@@ -1003,6 +1015,21 @@ app.post('/api/movimientos-caja', auth, async (req: AuthRequest, res) => {
 });
 
 // -----------------------------------------------------------------------------
+// Pronóstico diario de mercado del cacao (Bolsa NY + TRM + lógica asimétrica)
+// -----------------------------------------------------------------------------
+
+/**
+ * GET /api/mercado/pronostico
+ * Devuelve el semáforo diario de ventana de venta para el cacao en Colombia.
+ * Acepta `?force=1` para forzar la sincronización con fuentes externas.
+ */
+app.get('/api/mercado/pronostico', auth, async (req: AuthRequest, res) => {
+  const force = req.query.force === '1' || req.query.force === 'true';
+  const forecast = await getCacaoMarketForecast(pool, { force });
+  res.json(forecast);
+});
+
+// -----------------------------------------------------------------------------
 // Endpoints de estado persistente del espacio de trabajo (workspace)
 // -----------------------------------------------------------------------------
 
@@ -1063,6 +1090,7 @@ const ensureFincaPropietario = async () => {
 /** Ejecuta las tareas de inicialización en base de datos y levanta el servidor HTTP. */
 const startServer = async () => {
   await ensureWorkspaceStateTable();
+  await ensureMarketHistoryTable(pool);
   await ensureBuyerOwnershipColumn();
   await ensureRecoleccionMalEstadoColumn();
   await ensureFincaPropietario();

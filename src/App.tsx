@@ -285,7 +285,9 @@ export default function App() {
         estadoVenta: row.estado_pago === 'anulado' ? 'anulada' : 'confirmada',
         metodoPago: row.metodo_pago,
         pagado: row.estado_pago === 'pagado',
-        comprobanteNumero: row.comprobante_numero || undefined
+        comprobanteNumero: row.comprobante_numero || undefined,
+        notas: row.notas || undefined,
+        ventaDirecta: typeof row.notas === 'string' && /venta directa/i.test(row.notas)
       })));
       setCaja(cajaRows.map((row) => ({
         id: String(row.id_movimiento_caja),
@@ -711,7 +713,9 @@ export default function App() {
         metodoPago: ventaData.metodoPago,
         pagado: ventaData.pagado,
         fecha: ventaData.fecha,
-        comprobanteNumero: ventaData.comprobanteNumero
+        comprobanteNumero: ventaData.comprobanteNumero,
+        ventaDirecta: Boolean(ventaData.ventaDirecta),
+        notas: ventaData.notas
       });
       const newVenta: Venta = {
         id: String(row.id_venta),
@@ -727,26 +731,32 @@ export default function App() {
         estadoVenta: row.estado_pago === 'anulado' ? 'anulada' : 'confirmada',
         metodoPago: row.metodo_pago,
         pagado: row.estado_pago === 'pagado',
-        comprobanteNumero: row.comprobante_numero || undefined
+        comprobanteNumero: row.comprobante_numero || undefined,
+        notas: row.notas || undefined,
+        ventaDirecta: Boolean(ventaData.ventaDirecta) || (typeof row.notas === 'string' && /venta directa/i.test(row.notas))
       };
       setVentas(prev => [newVenta, ...prev]);
-      setInventario(prev => prev.map(item =>
-        item.fincaId === ventaData.fincaId &&
-        item.tipoProducto === ventaData.tipoProducto &&
-        (item.estadoCalidad || 'buen_estado') === (ventaData.estadoCalidad || 'buen_estado')
-          ? {
-              ...item,
-              cantidadKg: Math.max(0, item.cantidadKg - ventaData.kilosVendidos),
-              cantidadVendidaKg: (item.cantidadVendidaKg || 0) + ventaData.kilosVendidos
-            }
-          : item
-      ));
+      if (!ventaData.ventaDirecta) {
+        setInventario(prev => prev.map(item =>
+          item.fincaId === ventaData.fincaId &&
+          item.tipoProducto === ventaData.tipoProducto &&
+          (item.estadoCalidad || 'buen_estado') === (ventaData.estadoCalidad || 'buen_estado')
+            ? {
+                ...item,
+                cantidadKg: Math.max(0, item.cantidadKg - ventaData.kilosVendidos),
+                cantidadVendidaKg: (item.cantidadVendidaKg || 0) + ventaData.kilosVendidos
+              }
+            : item
+        ));
+      }
       if (ventaData.pagado) {
         setCaja(prev => [{
           id: `caja-${row.id_venta}`,
           fecha: ventaData.fecha,
           tipo: 'ingreso',
-          concepto: `Venta ${ventaData.kilosVendidos} Kg Cacao`,
+          concepto: ventaData.ventaDirecta
+            ? `Venta directa ${ventaData.kilosVendidos} Kg Cacao`
+            : `Venta ${ventaData.kilosVendidos} Kg Cacao`,
           monto: ventaData.totalVenta,
           categoria: 'venta_cacao',
           referenciaId: String(row.id_venta),
@@ -966,6 +976,7 @@ export default function App() {
         {/* Módulo de inicio / resumen general */}
         {activeTab === 'dashboard' && (
           <DashboardView
+            authToken={authToken}
             fincas={fincasVisibles}
             inventario={inventarioVisible}
             caja={cajaVisible}
@@ -1035,6 +1046,7 @@ export default function App() {
         {/* Módulo de ventas, compradores y movimientos de caja */}
         {activeTab === 'ventas_caja' && (
           <VentasCajaView
+            authToken={authToken}
             fincas={fincasVisibles}
             clientes={clientes}
             ventas={ventasVisibles}

@@ -136,6 +136,8 @@ export interface Venta {
   metodoPago: MetodoPago;
   pagado: boolean;
   comprobanteNumero?: string;
+  ventaDirecta?: boolean;
+  notas?: string;
 }
 
 /** Movimiento financiero de ingreso o egreso asociado a la caja de la finca. */

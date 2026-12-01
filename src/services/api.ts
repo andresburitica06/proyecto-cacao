@@ -138,6 +138,7 @@ export interface ApiVentaRow {
   metodo_pago: MetodoPago;
   estado_pago: 'pagado' | 'pendiente' | 'anulado';
   comprobante_numero: string | null;
+  notas?: string | null;
 }
 
 /** Fila de movimiento de caja (ingreso o egreso) retornada por el backend. */
@@ -534,6 +535,51 @@ export async function createMovimientoCaja(token: string, movimiento: Record<str
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify(movimiento)
+  });
+}
+
+/** Punto histórico diario del precio referencial de cacao. */
+export interface ApiMarketHistoryPoint {
+  fecha: string;
+  precioBolsaUsdTon: number;
+  trmCop: number;
+  precioReferenciaKgCop: number;
+}
+
+/** Respuesta del pronóstico diario del mercado de cacao ("Semáforo de Ventana de Venta"). */
+export interface ApiCacaoMarketForecast {
+  estado: 'conviene_esperar' | 'ventana_vender' | 'mercado_estable' | 'mercado_baja' | 'sin_datos';
+  titulo: string;
+  etiquetaAccion: string;
+  recomendacion: string;
+  explicacionCorta: string;
+  notaCalidad: string | null;
+  precioReferenciaKgCop: number | null;
+  precioReferenciaTonCop: number | null;
+  precioBolsaUsdTon: number | null;
+  trmCop: number | null;
+  factorLocal: number;
+  variacionDiariaPct: number | null;
+  variacionSemanalPct: number | null;
+  promedio5dKgCop: number | null;
+  promedio15dKgCop: number | null;
+  ultimaActualizacion: string | null;
+  fechaDatos: string | null;
+  fuente: string;
+  modoRespaldo: boolean;
+  historialReciente: ApiMarketHistoryPoint[];
+}
+
+/** Consulta el pronóstico diario del mercado del cacao (Bolsa NY + TRM + lógica asimétrica). */
+export async function fetchCacaoMarketForecast(
+  token: string,
+  force = false
+): Promise<ApiCacaoMarketForecast> {
+  const query = force ? '?force=1' : '';
+  return requestJson<ApiCacaoMarketForecast>(`/mercado/pronostico${query}`, {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
   });
 }
 
