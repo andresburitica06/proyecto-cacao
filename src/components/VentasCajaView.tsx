@@ -8,9 +8,11 @@ import { Wallet, TrendingUp, Users, ArrowUpRight, ArrowDownRight, Plus, Printer,
 import { Finca, Cliente, Venta, MovimientoCaja, TipoProductoCacao, MetodoPago, CategoriaGasto, EstadoCalidad, Recoleccion } from '../types';
 import { VoiceHelpButton } from './VoiceHelpButton';
 import { voiceAssistant } from '../services/voiceAssistant';
+import { backendConfigured, fetchCacaoMarketForecast } from '../services/api';
 
 /** Propiedades esperadas por el componente VentasCajaView. */
 interface VentasCajaViewProps {
+  authToken?: string;
   fincas: Finca[];
   clientes: Cliente[];
   ventas: Venta[];
@@ -25,6 +27,7 @@ interface VentasCajaViewProps {
 }
 
 export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
+  authToken,
   fincas,
   clientes,
   ventas,
@@ -46,13 +49,16 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
   const [invoiceVenta, setInvoiceVenta] = useState<Venta | null>(null);
 
   // Estados del formulario de registro de venta
+  const [modoVenta, setModoVenta] = useState<'bodega' | 'directa'>('bodega');
   const [clienteNombreSale, setClienteNombreSale] = useState<string>(clientes[0]?.nombre || '');
   const [fincaIdSale, setFincaIdSale] = useState<string>(fincas[0]?.id || '');
   const [selectedRecoleccionId, setSelectedRecoleccionId] = useState<string>('');
   const [kilosVendidos, setKilosVendidos] = useState<string>('');
-  const [precioPorKg, setPrecioPorKg] = useState<string>('22500'); // $22.500 COP
+  const [precioReferenciaHoy, setPrecioReferenciaHoy] = useState<number | null>(null);
+  const [precioPorKg, setPrecioPorKg] = useState<string>('');
   const [estadoCalidadSale, setEstadoCalidadSale] = useState<EstadoCalidad>('buen_estado');
   const [metodoPago, setMetodoPago] = useState<MetodoPago>('efectivo');
+  const [pagadoSale, setPagadoSale] = useState<boolean>(true);
   const [saleError, setSaleError] = useState<string>('');
 
   // Estados del formulario de registro de gasto/egreso en caja
@@ -67,6 +73,25 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
   const [docClienteNew, setDocClienteNew] = useState('');
   const [telClienteNew, setTelClienteNew] = useState('');
   const [tipoClienteNew, setTipoClienteNew] = useState<'cooperativa' | 'intermediario' | 'empresa_chocolate' | 'particular'>('cooperativa');
+
+  // Consulta el precio de referencia de hoy para sugerirlo en el formulario de venta
+  useEffect(() => {
+    if (!authToken || !backendConfigured) return;
+    let cancelled = false;
+    fetchCacaoMarketForecast(authToken, false)
+      .then((data) => {
+        if (cancelled || !data.precioReferenciaKgCop) return;
+        const ref = Math.round(data.precioReferenciaKgCop);
+        setPrecioReferenciaHoy(ref);
+        setPrecioPorKg((prev) => (prev ? prev : String(ref)));
+      })
+      .catch(() => {
+        // Si no hay conexión al mercado, el usuario puede escribir el precio manualmente
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authToken]);
 
   // Abre automáticamente el modal de venta cuando se solicita desde un acceso rápido externo
   useEffect(() => {
@@ -89,86 +114,109 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
     }
   }, [fincas, fincaIdSale]);
 
-  // Cosechas registradas listas para venta de la finca elegida (más recientes primero)
+  // Cosechas registradas listas para venta de la finca elegida (más antiguas primero para descontar FIFO)
   const cosechasFincaListas = useMemo(
     () =>
       recolecciones
         .filter((r) => r.estadoProceso === 'seco_listo' && (!fincaIdSale || r.fincaId === fincaIdSale))
-        .sort((a, b) => b.fecha.localeCompare(a.fecha)),
+        .sort((a, b) => a.fecha.localeCompare(b.fecha) || Number(a.id) - Number(b.id)),
     [recolecciones, fincaIdSale]
   );
 
-  // Disponibilidad por calidad (buen estado y mal estado) para la finca elegida
-  const { disponibleBuenEstado, disponibleMalEstado } = useMemo(() => {
-    const ventasFinca = ventas.filter(
-      (v) => v.estadoVenta !== 'anulada' && (!fincaIdSale || v.fincaId === fincaIdSale)
+  // Disponibilidad por calidad y saldo restante por cada cosecha (descontando solo ventas de bodega)
+  const { disponibleBuenEstado, disponibleMalEstado, cosechasDisponibles } = useMemo(() => {
+    const ventasBodegaFinca = ventas.filter(
+      (v) =>
+        v.estadoVenta !== 'anulada' &&
+        !v.ventaDirecta &&
+        !(v.notas && /venta directa/i.test(v.notas)) &&
+        (!fincaIdSale || v.fincaId === fincaIdSale)
     );
-    const cosechadoBuen = cosechasFincaListas.reduce(
-      (acc, r) => acc + (r.kilosSecoObtenidos ?? r.rendimientoEstimadoSeco ?? r.kilosBaba ?? 0),
-      0
-    );
-    const cosechadoMal = cosechasFincaListas.reduce((acc, r) => acc + (r.kilosMalEstado || 0), 0);
-    const vendidoBuen = ventasFinca
+    let porDescontarBuen = ventasBodegaFinca
       .filter((v) => (v.estadoCalidad || 'buen_estado') === 'buen_estado')
       .reduce((acc, v) => acc + (v.kilosVendidos || 0), 0);
-    const vendidoMal = ventasFinca
+    let porDescontarMal = ventasBodegaFinca
       .filter((v) => v.estadoCalidad === 'mal_estado')
       .reduce((acc, v) => acc + (v.kilosVendidos || 0), 0);
 
+    const conSaldo = cosechasFincaListas.map((r) => {
+      const totalBuen = r.kilosSecoObtenidos ?? r.rendimientoEstimadoSeco ?? r.kilosBaba ?? 0;
+      const totalMal = r.kilosMalEstado || 0;
+
+      const usadoBuen = Math.min(totalBuen, porDescontarBuen);
+      porDescontarBuen = Math.max(0, porDescontarBuen - usadoBuen);
+      const restanteBuen = Math.max(0, Math.round((totalBuen - usadoBuen) * 10) / 10);
+
+      const usadoMal = Math.min(totalMal, porDescontarMal);
+      porDescontarMal = Math.max(0, porDescontarMal - usadoMal);
+      const restanteMal = Math.max(0, Math.round((totalMal - usadoMal) * 10) / 10);
+
+      return { rec: r, restanteBuen, restanteMal };
+    });
+
+    const soloPendientes = conSaldo
+      .filter((item) => item.restanteBuen > 0 || item.restanteMal > 0)
+      .reverse(); // Más recientes primero para el selector
+
+    const dispBuen = Math.round(soloPendientes.reduce((acc, i) => acc + i.restanteBuen, 0) * 10) / 10;
+    const dispMal = Math.round(soloPendientes.reduce((acc, i) => acc + i.restanteMal, 0) * 10) / 10;
+
     return {
-      disponibleBuenEstado: Math.max(0, Math.round((cosechadoBuen - vendidoBuen) * 10) / 10),
-      disponibleMalEstado: Math.max(0, Math.round((cosechadoMal - vendidoMal) * 10) / 10)
+      disponibleBuenEstado: dispBuen,
+      disponibleMalEstado: dispMal,
+      cosechasDisponibles: soloPendientes
     };
   }, [cosechasFincaListas, ventas, fincaIdSale]);
 
-  // Cosecha elegida en el combo (si se eligió una específica)
-  const selectedRecoleccion = useMemo(
-    () => cosechasFincaListas.find((r) => r.id === selectedRecoleccionId) || null,
-    [cosechasFincaListas, selectedRecoleccionId]
+  // Cosecha elegida en el combo (si se eligió una específica con saldo pendiente)
+  const selectedCosechaItem = useMemo(
+    () => cosechasDisponibles.find((item) => item.rec.id === selectedRecoleccionId) || null,
+    [cosechasDisponibles, selectedRecoleccionId]
   );
 
-  // Mantiene válida la cosecha seleccionada cuando cambia la finca o las cosechas
+  // Mantiene válida la cosecha seleccionada cuando cambia la finca o las cosechas disponibles
   useEffect(() => {
-    if (selectedRecoleccionId && !cosechasFincaListas.some((r) => r.id === selectedRecoleccionId)) {
+    if (selectedRecoleccionId && !cosechasDisponibles.some((item) => item.rec.id === selectedRecoleccionId)) {
       setSelectedRecoleccionId('');
     }
-  }, [cosechasFincaListas, selectedRecoleccionId]);
+  }, [cosechasDisponibles, selectedRecoleccionId]);
 
-  // Kilos máximos vendibles según la cosecha elegida (topeados por el disponible real de la finca)
-  const kilosBuenParaVenta = selectedRecoleccion
-    ? Math.min(
-        disponibleBuenEstado,
-        selectedRecoleccion.kilosSecoObtenidos ?? selectedRecoleccion.rendimientoEstimadoSeco ?? selectedRecoleccion.kilosBaba ?? 0
-      )
-    : disponibleBuenEstado;
-  const kilosMalParaVenta = selectedRecoleccion
-    ? Math.min(disponibleMalEstado, selectedRecoleccion.kilosMalEstado || 0)
-    : disponibleMalEstado;
+  // Si abre el modal y no hay kilos en bodega, cambia automáticamente a "Directo de la elba"
+  useEffect(() => {
+    if (showSaleModal && disponibleBuenEstado <= 0 && disponibleMalEstado <= 0) {
+      setModoVenta('directa');
+    }
+  }, [showSaleModal, disponibleBuenEstado, disponibleMalEstado]);
+
+  // Kilos máximos vendibles según la cosecha elegida (solo aplica en modo bodega)
+  const kilosBuenParaVenta = selectedCosechaItem ? selectedCosechaItem.restanteBuen : disponibleBuenEstado;
+  const kilosMalParaVenta = selectedCosechaItem ? selectedCosechaItem.restanteMal : disponibleMalEstado;
 
   const disponibleSeleccionado =
     estadoCalidadSale === 'mal_estado' ? kilosMalParaVenta : kilosBuenParaVenta;
 
-  // Si la calidad elegida no tiene kilos pero la otra sí, cambia automáticamente a la que tiene disponible
+  // En modo bodega, si la calidad elegida no tiene kilos pero la otra sí, cambia automáticamente
   useEffect(() => {
+    if (modoVenta !== 'bodega') return;
     if (estadoCalidadSale === 'buen_estado' && kilosBuenParaVenta <= 0 && kilosMalParaVenta > 0) {
       setEstadoCalidadSale('mal_estado');
     } else if (estadoCalidadSale === 'mal_estado' && kilosMalParaVenta <= 0 && kilosBuenParaVenta > 0) {
       setEstadoCalidadSale('buen_estado');
     }
-  }, [kilosBuenParaVenta, kilosMalParaVenta, estadoCalidadSale]);
+  }, [modoVenta, kilosBuenParaVenta, kilosMalParaVenta, estadoCalidadSale]);
 
-  // Al elegir una cosecha específica o cambiar su calidad, prellena automáticamente los kilos de esa cosecha
+  // Al elegir una cosecha específica o cambiar su calidad en modo bodega, prellena los kilos restantes
   useEffect(() => {
-    if (selectedRecoleccion) {
+    if (modoVenta === 'bodega' && selectedCosechaItem) {
       setKilosVendidos(disponibleSeleccionado > 0 ? String(disponibleSeleccionado) : '');
     }
-  }, [selectedRecoleccion, estadoCalidadSale, disponibleSeleccionado]);
+  }, [modoVenta, selectedCosechaItem, estadoCalidadSale, disponibleSeleccionado]);
 
   // Cálculo automático del total de la venta en pesos colombianos (COP)
   const kilosNum = parseFloat(kilosVendidos) || 0;
   const precioNum = parseFloat(precioPorKg) || 0;
   const totalVentaCOP = kilosNum * precioNum;
-  const superaDisponible = kilosNum > disponibleSeleccionado;
+  const superaDisponible = modoVenta === 'bodega' && kilosNum > disponibleSeleccionado;
 
   // Totales acumulados de la caja diaria (ingresos, egresos y saldo neto)
   const ingresosCaja = caja.filter(c => c.tipo === 'ingreso').reduce((a, b) => a + b.monto, 0);
@@ -268,6 +316,172 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
     win.document.close();
   };
 
+  // Genera una ventana imprimible / PDF con todo el historial de ventas especificado
+  const openSalesHistoryPrintWindow = () => {
+    const win = window.open('', '_blank', 'width=1050,height=760');
+    if (!win) {
+      window.print();
+      return;
+    }
+    const esc = (v: string) =>
+      v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const fechaReporte = new Date().toLocaleDateString('es-CO', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+
+    const ventasActivas = ventas
+      .filter((v) => v.estadoVenta !== 'anulada')
+      .slice()
+      .sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+    const totalKilos = Math.round(ventasActivas.reduce((acc, v) => acc + (v.kilosVendidos || 0), 0) * 10) / 10;
+    const kilosBuenos = Math.round(
+      ventasActivas
+        .filter((v) => (v.estadoCalidad || 'buen_estado') === 'buen_estado')
+        .reduce((acc, v) => acc + (v.kilosVendidos || 0), 0) * 10
+    ) / 10;
+    const kilosMalos = Math.round(
+      ventasActivas
+        .filter((v) => v.estadoCalidad === 'mal_estado')
+        .reduce((acc, v) => acc + (v.kilosVendidos || 0), 0) * 10
+    ) / 10;
+
+    const totalVendido = ventasActivas.reduce((acc, v) => acc + (v.totalVenta || 0), 0);
+    const totalPagado = ventasActivas.filter((v) => v.pagado).reduce((acc, v) => acc + (v.totalVenta || 0), 0);
+    const totalPendiente = ventasActivas.filter((v) => !v.pagado).reduce((acc, v) => acc + (v.totalVenta || 0), 0);
+    const precioPromedioKg = totalKilos > 0 ? Math.round(totalVendido / totalKilos) : 0;
+
+    const metodoPagoLabel = (m: MetodoPago) =>
+      m === 'transferencia' ? 'Transferencia' : m === 'fiado_credito' ? 'Fiado / Crédito' : 'Efectivo';
+
+    const rowsHtml =
+      ventasActivas.length === 0
+        ? `<tr><td colspan="10" style="text-align:center;padding:18px;color:#57534e;">No hay ventas registradas.</td></tr>`
+        : ventasActivas
+            .map((v) => {
+              const cliente = clientes.find((c) => c.id === v.clienteId);
+              const clienteVisible = cliente?.nombre || v.clienteNombre || 'Cliente';
+              const finca = fincas.find((f) => f.id === v.fincaId);
+              const esDirecta = Boolean(v.ventaDirecta) || Boolean(v.notas && /venta directa/i.test(v.notas));
+              const calidadTxt = v.estadoCalidad === 'mal_estado' ? 'Mal estado' : 'Buen estado';
+              const estadoPagoTxt = v.pagado ? 'Pagada' : 'Pendiente (fiado)';
+              return `
+                <tr>
+                  <td>${esc(v.fecha)}</td>
+                  <td style="font-weight:700;">${esc(v.comprobanteNumero || 'VENTA')}</td>
+                  <td>${esc(clienteVisible)}</td>
+                  <td>${esc(finca?.nombre || 'General')}</td>
+                  <td>${esc(esDirecta ? 'Directo de la elba' : 'De bodega')}</td>
+                  <td>${esc(calidadTxt)}</td>
+                  <td style="text-align:right;font-weight:700;">${esc(String(v.kilosVendidos))} Kg</td>
+                  <td style="text-align:right;">${esc(formatCOP(v.precioPorKg))}</td>
+                  <td>
+                    <span class="badge ${v.pagado ? 'badge-ok' : 'badge-warn'}">${esc(estadoPagoTxt)}</span>
+                    <div style="font-size:10px;color:#57534e;margin-top:2px;">${esc(metodoPagoLabel(v.metodoPago))}</div>
+                  </td>
+                  <td style="text-align:right;font-weight:800;color:#065f46;">${esc(formatCOP(v.totalVenta))}</td>
+                </tr>`;
+            })
+            .join('');
+
+    const html = `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Historial Completo de Ventas - AppCacao</title>
+  <style>
+    @page { size: landscape; margin: 14mm; }
+    body { font-family: Arial, sans-serif; color: #1c1917; margin: 20px; }
+    .header { border-bottom: 3px solid #065f46; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .header h1 { margin: 0; font-size: 21px; color: #064e3b; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #57534e; }
+    .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+    .card { border: 2px solid #d6d3d1; border-radius: 10px; padding: 10px 12px; background: #fafaf9; }
+    .card.green { border-color: #10b981; background: #ecfdf5; }
+    .card.amber { border-color: #f59e0b; background: #fffbeb; }
+    .card .label { font-size: 10px; font-weight: 800; text-transform: uppercase; color: #57534e; }
+    .card .val { font-size: 18px; font-weight: 900; margin-top: 2px; color: #064e3b; }
+    .card .sub { font-size: 11px; color: #57534e; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th, td { border: 1px solid #d6d3d1; padding: 7px 8px; vertical-align: top; }
+    th { background: #f5f5f4; text-transform: uppercase; font-size: 10px; text-align: left; }
+    tfoot td { background: #d1fae5; font-weight: 900; font-size: 12px; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 800; }
+    .badge-ok { background: #059669; color: #fff; }
+    .badge-warn { background: #e11d48; color: #fff; }
+    .footer-note { margin-top: 14px; font-size: 10.5px; color: #78716c; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>Historial Completo de Ventas de Cacao</h1>
+      <p>Productor: ${esc(currentUserName || 'Propietario')} · Fecha del reporte: ${esc(fechaReporte)}</p>
+    </div>
+    <div style="font-size:12px;font-weight:800;color:#065f46;">AppCacao · ${ventasActivas.length} venta(s)</div>
+  </div>
+
+  <div class="summary">
+    <div class="card green">
+      <div class="label">Total Vendido</div>
+      <div class="val">${esc(formatCOP(totalVendido))}</div>
+      <div class="sub">${esc(String(totalKilos))} Kg (${esc(String(kilosBuenos))} buenos · ${esc(String(kilosMalos))} malos)</div>
+    </div>
+    <div class="card">
+      <div class="label">Cobrado (Pagadas)</div>
+      <div class="val">${esc(formatCOP(totalPagado))}</div>
+      <div class="sub">${ventasActivas.filter((v) => v.pagado).length} venta(s) ingresadas a caja</div>
+    </div>
+    <div class="card amber">
+      <div class="label">Pendiente por Cobrar</div>
+      <div class="val" style="color:#b45309;">${esc(formatCOP(totalPendiente))}</div>
+      <div class="sub">${ventasActivas.filter((v) => !v.pagado).length} venta(s) fiadas/pendientes</div>
+    </div>
+    <div class="card">
+      <div class="label">Precio Promedio / Kg</div>
+      <div class="val">${esc(formatCOP(precioPromedioKg))}</div>
+      <div class="sub">Promedio ponderado total</div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Comprobante</th>
+        <th>Comprador</th>
+        <th>Finca</th>
+        <th>Origen</th>
+        <th>Calidad</th>
+        <th style="text-align:right;">Kilos</th>
+        <th style="text-align:right;">Precio/Kg</th>
+        <th>Pago</th>
+        <th style="text-align:right;">Total</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+    <tfoot>
+      <tr>
+        <td colspan="6">TOTAL GENERAL (${ventasActivas.length} ventas)</td>
+        <td style="text-align:right;">${esc(String(totalKilos))} Kg</td>
+        <td style="text-align:right;">${esc(formatCOP(precioPromedioKg))}</td>
+        <td>—</td>
+        <td style="text-align:right;color:#065f46;">${esc(formatCOP(totalVendido))}</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="footer-note">Documento generado automáticamente por AppCacao.</div>
+  <script>window.onload = () => { window.print(); };</script>
+</body>
+</html>`;
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  };
+
   // Formatea un valor numérico como moneda colombiana (COP) sin decimales
   const formatCOP = (monto: number) => {
     return new Intl.NumberFormat('es-CO', {
@@ -346,16 +560,16 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
       setSaleError('Selecciona una finca antes de registrar la venta.');
       return;
     }
-    if (disponibleSeleccionado <= 0) {
-      setSaleError(`No tienes kilos disponibles en ${estadoCalidadSale === 'mal_estado' ? 'mal estado' : 'buen estado'} para esta finca.`);
+    if (modoVenta === 'bodega' && disponibleSeleccionado <= 0) {
+      setSaleError(`No tienes kilos en bodega en ${estadoCalidadSale === 'mal_estado' ? 'mal estado' : 'buen estado'}. Si lo llevaste directo de la elba, elige "Directo de la elba".`);
       return;
     }
     if (kilosNum <= 0 || precioNum <= 0) {
       setSaleError('Ingresa una cantidad de kilos y un precio por kilo mayores a 0.');
       return;
     }
-    if (kilosNum > disponibleSeleccionado) {
-      setSaleError(`Solo tienes ${disponibleSeleccionado} Kg disponibles en ${estadoCalidadSale === 'mal_estado' ? 'mal estado' : 'buen estado'} para esta finca.`);
+    if (modoVenta === 'bodega' && kilosNum > disponibleSeleccionado) {
+      setSaleError(`Solo tienes ${disponibleSeleccionado} Kg disponibles en bodega en ${estadoCalidadSale === 'mal_estado' ? 'mal estado' : 'buen estado'}.`);
       return;
     }
 
@@ -363,7 +577,8 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
     const clienteObj = clientes.find(c => c.nombre.toLowerCase() === clienteNombre.toLowerCase());
     const tipoProductoVenta: TipoProductoCacao =
       estadoCalidadSale === 'mal_estado' ? 'cacao_seco_corriente' : 'cacao_seco_premium';
-    const nuevaVenta = {
+    const esDirecta = modoVenta === 'directa';
+    const nuevaVenta: Omit<Venta, 'id'> = {
       clienteId: clienteObj?.id || `cli-venta-${Date.now()}`,
       clienteNombre,
       fincaId: fincaIdSale,
@@ -374,18 +589,23 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
       totalVenta: totalVentaCOP,
       estadoCalidad: estadoCalidadSale,
       estadoVenta: 'confirmada' as const,
-      metodoPago,
-      pagado: true,
-      comprobanteNumero: `FAC-${Math.floor(1000 + Math.random() * 9000)}`
+      metodoPago: pagadoSale ? metodoPago : 'fiado_credito',
+      pagado: pagadoSale,
+      comprobanteNumero: `FAC-${Math.floor(1000 + Math.random() * 9000)}`,
+      ventaDirecta: esDirecta,
+      notas: esDirecta ? 'Venta directa (bajado de la elba, sin pasar por bodega)' : undefined
     };
 
     onAddVenta(nuevaVenta);
 
     voiceAssistant.speak(
-      `¡Venta registrada con éxito! Vendiste ${kilosNum} kilos por un valor de ${totalVentaCOP} pesos a ${clienteObj?.nombre || clienteNombre || 'cliente'}. El dinero ingresó automáticamente a la caja diaria.`
+      pagadoSale
+        ? `¡Venta registrada con éxito! Vendiste ${kilosNum} kilos por un valor de ${totalVentaCOP} pesos a ${clienteObj?.nombre || clienteNombre || 'cliente'}. El dinero ingresó automáticamente a la caja diaria.`
+        : `¡Venta registrada como pendiente por cobrar! Vendiste ${kilosNum} kilos por ${totalVentaCOP} pesos a ${clienteObj?.nombre || clienteNombre || 'cliente'}.`
     );
 
     setKilosVendidos('');
+    setPagadoSale(true);
     setSaleError('');
     setShowSaleModal(false);
   };
@@ -576,15 +796,26 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
           
           {/* TABLA DE VENTAS REALIZADAS */}
           <div className="bg-white border-3 border-stone-300 rounded-3xl p-6 shadow-md space-y-4">
-            <div className="flex items-center justify-between border-b-2 border-stone-200 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-stone-200 pb-3">
               <h3 className="text-xl font-black text-stone-900 flex items-center gap-2">
                 <TrendingUp className="w-6 h-6 text-emerald-600" />
                 {subTab === 'historial_ventas' ? 'Historial de Ventas' : 'Ventas de Cacao Registradas'}
               </h3>
-              <VoiceHelpButton
-                textToRead="Lista de ventas realizadas. Muestra a qué cliente se vendió y el valor recibido."
-                size="sm"
-              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={openSalesHistoryPrintWindow}
+                  disabled={ventas.length === 0}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-stone-300 disabled:text-stone-500 text-white text-xs sm:text-sm font-black shadow-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Descargar PDF</span>
+                </button>
+                <VoiceHelpButton
+                  textToRead="Lista de ventas realizadas. Muestra a qué cliente se vendió, el valor recibido y permite descargar todo el historial en PDF."
+                  size="sm"
+                />
+              </div>
             </div>
 
             <div className="space-y-3">
@@ -598,13 +829,35 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                 const clienteVisible = cliente?.nombre || v.clienteNombre || 'Cliente';
                 const finca = fincas.find(f => f.id === v.fincaId);
 
+                const esDirecta = Boolean(v.ventaDirecta) || Boolean(v.notas && /venta directa/i.test(v.notas));
+
                 return (
                   <div key={v.id} className="p-4 bg-emerald-50/70 rounded-2xl border-2 border-emerald-300 space-y-2">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="text-xs font-black text-emerald-800 bg-emerald-200 px-2 py-0.5 rounded">
-                          {v.comprobanteNumero || 'VENTA'}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-black text-emerald-800 bg-emerald-200 px-2 py-0.5 rounded">
+                            {v.comprobanteNumero || 'VENTA'}
+                          </span>
+                          <span
+                            className={`text-[11px] font-black px-2 py-0.5 rounded ${
+                              esDirecta
+                                ? 'bg-amber-200 text-amber-950'
+                                : 'bg-stone-200 text-stone-800'
+                            }`}
+                          >
+                            {esDirecta ? 'Directo de la elba' : 'De bodega'}
+                          </span>
+                          <span
+                            className={`text-[11px] font-black px-2 py-0.5 rounded ${
+                              v.pagado
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-rose-600 text-white'
+                            }`}
+                          >
+                            {v.pagado ? 'Pagada' : 'Pendiente (fiado)'}
+                          </span>
+                        </div>
                         <h4 className="text-lg font-black text-stone-900 mt-1">{clienteVisible}</h4>
                         <p className="text-xs font-bold text-stone-600">
                           Finca: {finca?.nombre || 'General'} | Fecha: {v.fecha}
@@ -779,6 +1032,51 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
             </div>
 
             <form onSubmit={handleRegisterSale} className="space-y-4">
+              {/* Modo de venta: De bodega vs Directo de la elba */}
+              <div>
+                <span className="block text-sm font-extrabold text-stone-800 mb-1.5">
+                  ¿De dónde sale el cacao que vendiste?
+                </span>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModoVenta('bodega');
+                      setSaleError('');
+                    }}
+                    className={`p-3 rounded-2xl border-2 text-left transition-colors cursor-pointer ${
+                      modoVenta === 'bodega'
+                        ? 'bg-emerald-50 border-emerald-600 text-emerald-950'
+                        : 'bg-stone-50 border-stone-300 text-stone-700 hover:bg-stone-100'
+                    }`}
+                  >
+                    <span className="block text-sm font-black">De bodega</span>
+                    <span className="block text-xs font-semibold opacity-75 mt-0.5">
+                      Ya pesado ({disponibleBuenEstado + disponibleMalEstado} Kg disp.)
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModoVenta('directa');
+                      setSelectedRecoleccionId('');
+                      setSaleError('');
+                    }}
+                    className={`p-3 rounded-2xl border-2 text-left transition-colors cursor-pointer ${
+                      modoVenta === 'directa'
+                        ? 'bg-amber-50 border-amber-600 text-amber-950'
+                        : 'bg-stone-50 border-stone-300 text-stone-700 hover:bg-stone-100'
+                    }`}
+                  >
+                    <span className="block text-sm font-black">Directo de la elba</span>
+                    <span className="block text-xs font-semibold opacity-75 mt-0.5">
+                      Pesado donde el comprador
+                    </span>
+                  </button>
+                </div>
+              </div>
+
               {/* Cliente */}
               <div>
                 <label className="block text-sm font-extrabold text-stone-800 mb-1">
@@ -819,45 +1117,45 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                 </select>
               </div>
 
-              {/* Combo de Cosechas Registradas */}
-              <div>
-                <label className="block text-sm font-extrabold text-stone-800 mb-1">
-                  3. ¿Qué cosecha registrada vas a vender?:
-                </label>
-                <select
-                  value={selectedRecoleccionId}
-                  onChange={(e) => {
-                    const nextId = e.target.value;
-                    setSelectedRecoleccionId(nextId);
-                    if (!nextId) setKilosVendidos('');
-                    setSaleError('');
-                  }}
-                  className="w-full p-3 rounded-2xl border-2 border-amber-400 font-bold text-sm sm:text-base text-stone-900 bg-amber-50/40"
-                >
-                  <option value="">
-                    Todas las cosechas disponibles ({disponibleBuenEstado} Kg bueno / {disponibleMalEstado} Kg mal)
-                  </option>
-                  {cosechasFincaListas.map((rec) => {
-                    const buen = rec.kilosSecoObtenidos ?? rec.rendimientoEstimadoSeco ?? rec.kilosBaba ?? 0;
-                    const mal = rec.kilosMalEstado || 0;
-                    return (
+              {/* Combo de Cosechas con saldo disponible (solo en modo bodega) */}
+              {modoVenta === 'bodega' && (
+                <div>
+                  <label className="block text-sm font-extrabold text-stone-800 mb-1">
+                    3. ¿Qué cosecha con saldo vas a vender?:
+                  </label>
+                  <select
+                    value={selectedRecoleccionId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSelectedRecoleccionId(nextId);
+                      if (!nextId) setKilosVendidos('');
+                      setSaleError('');
+                    }}
+                    className="w-full p-3 rounded-2xl border-2 border-amber-400 font-bold text-sm sm:text-base text-stone-900 bg-amber-50/40"
+                  >
+                    <option value="">
+                      Todas las disponibles en bodega ({disponibleBuenEstado} Kg bueno / {disponibleMalEstado} Kg mal)
+                    </option>
+                    {cosechasDisponibles.map(({ rec, restanteBuen, restanteMal }) => (
                       <option key={rec.id} value={rec.id}>
-                        {rec.fecha} — {buen} Kg buen estado / {mal} Kg mal estado ({rec.responsable})
+                        {rec.fecha} — Quedan {restanteBuen} Kg bueno / {restanteMal} Kg mal ({rec.responsable})
                       </option>
-                    );
-                  })}
-                </select>
-              </div>
+                    ))}
+                  </select>
+                </div>
+              )}
 
-              {/* Estado / Calidad del cacao disponible */}
+              {/* Estado / Calidad del cacao */}
               <div>
-                <span className="block text-sm font-extrabold text-stone-800 mb-2">4. Tipo de cacao a vender:</span>
+                <span className="block text-sm font-extrabold text-stone-800 mb-2">
+                  {modoVenta === 'bodega' ? '4. Tipo de cacao a vender:' : '3. Tipo de cacao vendido:'}
+                </span>
                 <div className="grid grid-cols-2 gap-3">
                   {([
                     ['buen_estado', 'Buen estado', kilosBuenParaVenta],
                     ['mal_estado', 'Mal estado (menor calidad)', kilosMalParaVenta]
                   ] as const).map(([value, label, disp]) => {
-                    const disabled = disp <= 0;
+                    const disabled = modoVenta === 'bodega' && disp <= 0;
                     const active = estadoCalidadSale === value && !disabled;
                     return (
                       <label
@@ -887,9 +1185,11 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                           />
                           <span className="text-sm">{label}</span>
                         </div>
-                        <span className="block text-xs font-bold mt-1 ml-5">
-                          {disp > 0 ? `${disp} Kg disponibles` : 'Sin kilos disponibles'}
-                        </span>
+                        {modoVenta === 'bodega' && (
+                          <span className="block text-xs font-bold mt-1 ml-5">
+                            {disp > 0 ? `${disp} Kg disponibles` : 'Sin kilos en bodega'}
+                          </span>
+                        )}
                       </label>
                     );
                   })}
@@ -898,7 +1198,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
               {(saleError || superaDisponible) && (
                 <div className="p-3 rounded-2xl border-2 border-rose-300 bg-rose-50 text-rose-900 text-xs font-black">
-                  {saleError || `Solo tienes ${disponibleSeleccionado} Kg disponibles en ${estadoCalidadSale === 'mal_estado' ? 'mal estado' : 'buen estado'} para esta finca.`}
+                  {saleError || `Solo tienes ${disponibleSeleccionado} Kg disponibles en bodega en ${estadoCalidadSale === 'mal_estado' ? 'mal estado' : 'buen estado'}.`}
                 </div>
               )}
 
@@ -909,7 +1209,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                     <label className="block text-sm font-extrabold text-stone-800">
                       Kilos Vendidos (Kg):
                     </label>
-                    {disponibleSeleccionado > 0 && (
+                    {modoVenta === 'bodega' && disponibleSeleccionado > 0 && (
                       <button
                         type="button"
                         onClick={() => {
@@ -926,17 +1226,23 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                     type="number"
                     required
                     min="0.1"
-                    max={disponibleSeleccionado > 0 ? disponibleSeleccionado : undefined}
+                    max={modoVenta === 'bodega' && disponibleSeleccionado > 0 ? disponibleSeleccionado : undefined}
                     step="0.1"
-                    disabled={disponibleSeleccionado <= 0}
-                    placeholder={disponibleSeleccionado > 0 ? `Máx ${disponibleSeleccionado}` : 'Sin kilos'}
+                    disabled={modoVenta === 'bodega' && disponibleSeleccionado <= 0}
+                    placeholder={
+                      modoVenta === 'directa'
+                        ? 'Ej: 120'
+                        : disponibleSeleccionado > 0
+                          ? `Máx ${disponibleSeleccionado}`
+                          : 'Sin kilos'
+                    }
                     value={kilosVendidos}
                     onChange={(e) => {
                       setKilosVendidos(e.target.value);
                       setSaleError('');
                     }}
                     className={`w-full p-3 rounded-2xl border-2 font-black text-2xl ${
-                      disponibleSeleccionado <= 0
+                      modoVenta === 'bodega' && disponibleSeleccionado <= 0
                         ? 'border-stone-300 bg-stone-100 text-stone-400 cursor-not-allowed'
                         : superaDisponible
                           ? 'border-rose-500 bg-rose-50 text-rose-950'
@@ -946,26 +1252,72 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-sm font-extrabold text-stone-800 mb-1">
-                    Precio por Kg ($ COP):
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-sm font-extrabold text-stone-800">
+                      Precio por Kg ($ COP):
+                    </label>
+                    {precioReferenciaHoy !== null && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPrecioPorKg(String(precioReferenciaHoy));
+                          setSaleError('');
+                        }}
+                        className="text-[11px] font-black text-emerald-800 underline hover:text-emerald-950 cursor-pointer"
+                      >
+                        Ref. hoy ({formatCOP(precioReferenciaHoy)})
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="number"
                     required
                     min="1"
                     step="1"
-                    disabled={disponibleSeleccionado <= 0}
+                    placeholder={precioReferenciaHoy ? String(precioReferenciaHoy) : 'Ej: 15500'}
+                    disabled={modoVenta === 'bodega' && disponibleSeleccionado <= 0}
                     value={precioPorKg}
                     onChange={(e) => {
                       setPrecioPorKg(e.target.value);
                       setSaleError('');
                     }}
                     className={`w-full p-3 rounded-2xl border-2 font-black text-2xl ${
-                      disponibleSeleccionado <= 0
+                      modoVenta === 'bodega' && disponibleSeleccionado <= 0
                         ? 'border-stone-300 bg-stone-100 text-stone-400 cursor-not-allowed'
                         : 'border-emerald-500 text-emerald-950'
                     }`}
                   />
+                </div>
+              </div>
+
+              {/* Estado del pago: Pagado vs Pendiente/Fiado */}
+              <div>
+                <span className="block text-sm font-extrabold text-stone-800 mb-1.5">
+                  ¿Ya te pagaron esta venta?
+                </span>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setPagadoSale(true)}
+                    className={`p-2.5 rounded-2xl border-2 text-xs sm:text-sm font-black transition-colors cursor-pointer ${
+                      pagadoSale
+                        ? 'bg-emerald-100 border-emerald-600 text-emerald-950'
+                        : 'bg-stone-50 border-stone-300 text-stone-700'
+                    }`}
+                  >
+                    Sí, ya me pagaron
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPagadoSale(false)}
+                    className={`p-2.5 rounded-2xl border-2 text-xs sm:text-sm font-black transition-colors cursor-pointer ${
+                      !pagadoSale
+                        ? 'bg-amber-100 border-amber-600 text-amber-950'
+                        : 'bg-stone-50 border-stone-300 text-stone-700'
+                    }`}
+                  >
+                    No, quedó fiado (pendiente)
+                  </button>
                 </div>
               </div>
 
@@ -974,7 +1326,9 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                 <span className="block text-xs font-bold text-emerald-300 uppercase">VALOR TOTAL DE LA VENTA</span>
                 <span className="text-3xl font-black text-emerald-200 block mt-1">{formatCOP(totalVentaCOP)}</span>
                 <span className="text-xs text-emerald-300 font-semibold block mt-1">
-                  ⚡ Se sumará automáticamente a la caja diaria de hoy.
+                  {pagadoSale
+                    ? '⚡ Se sumará automáticamente a la caja diaria de hoy.'
+                    : '⏳ Quedará registrada como pendiente por cobrar (no entra a caja todavía).'}
                 </span>
               </div>
 
@@ -988,7 +1342,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={disponibleSeleccionado <= 0 || superaDisponible || kilosNum <= 0 || precioNum <= 0}
+                  disabled={(modoVenta === 'bodega' && disponibleSeleccionado <= 0) || superaDisponible || kilosNum <= 0 || precioNum <= 0}
                   className="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-stone-300 disabled:text-stone-500 disabled:border-stone-400 disabled:cursor-not-allowed text-white font-black text-lg border-2 border-emerald-900 shadow-xl cursor-pointer"
                 >
                   ¡Confirmar Venta!
