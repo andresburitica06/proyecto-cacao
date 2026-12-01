@@ -4,7 +4,15 @@
  * administración de usuarios, fincas, zonas, recolecciones, inventario, clientes, ventas, caja y estado global.
  * La aplicación web nunca debe usar credenciales MySQL directamente.
  */
-import type { CategoriaGasto, EstadoCalidad, MetodoPago, TipoProductoCacao } from '../types';
+import type {
+  CalendarioCultivoAlerta,
+  CalendarioCultivoEvento,
+  CategoriaGasto,
+  EstadoCalidad,
+  MetodoPago,
+  TipoLaborCultivo,
+  TipoProductoCacao
+} from '../types';
 
 /** URL base del backend obtenida desde las variables de entorno de Vite (sin barra final). */
 export const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
@@ -293,6 +301,60 @@ export async function updateUserProfile(
     method: 'PUT',
     headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify(input)
+  });
+}
+
+/** Lista las labores programadas para una finca. */
+export async function fetchCalendarioCultivo(token: string, fincaId: string): Promise<CalendarioCultivoEvento[]> {
+  return requestJson<CalendarioCultivoEvento[]>(`/calendario/${encodeURIComponent(fincaId)}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+}
+
+/** Lista alertas vencidas, de hoy y dentro del periodo de aviso configurado. */
+export async function fetchCalendarioAlertas(token: string, fincaId: string): Promise<CalendarioCultivoAlerta[]> {
+  return requestJson<CalendarioCultivoAlerta[]>(`/calendario/alertas/${encodeURIComponent(fincaId)}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+}
+
+export interface CreateCalendarioCultivoInput {
+  id_finca: number;
+  id_zona: number | null;
+  titulo: string;
+  tipo_labor: TipoLaborCultivo;
+  fecha_siembra: string | null;
+  fecha_inicio: string;
+  frecuencia_dias: number | null;
+  notificar_dias_antes: number;
+  notas: string | null;
+}
+
+/** Programa una nueva labor y la asigna al usuario autenticado en el backend. */
+export async function createCalendarioCultivo(
+  token: string,
+  input: CreateCalendarioCultivoInput
+): Promise<CalendarioCultivoEvento> {
+  return requestJson<CalendarioCultivoEvento>('/calendario', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(input)
+  });
+}
+
+/** Marca una labor pendiente como completada y avanza su fecha si es recurrente. */
+export async function completeCalendarioCultivo(token: string, eventId: string): Promise<CalendarioCultivoEvento> {
+  return requestJson<CalendarioCultivoEvento>(`/calendario/${encodeURIComponent(eventId)}/completar`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` }
+  });
+}
+
+/** Elimina una labor programada. */
+export async function deleteCalendarioCultivo(token: string, eventId: string): Promise<void> {
+  await requestJson<void>(`/calendario/${encodeURIComponent(eventId)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` }
   });
 }
 

@@ -24,6 +24,55 @@ export interface Usuario {
   fechaRegistro: string;
 }
 
+export type TipoLaborCultivo =
+  | 'siembra'
+  | 'abonado'
+  | 'fumigacion'
+  | 'poda'
+  | 'control_maleza'
+  | 'cosecha_estimada'
+  | 'otro';
+
+export type EstadoCalendarioCultivo = 'pendiente' | 'completado' | 'omitido';
+export type PrioridadAlertaCultivo = 'atrasada' | 'hoy' | 'manana' | 'proxima';
+
+/** Labor programada de seguimiento asociada a una finca y opcionalmente a una zona. */
+export interface CalendarioCultivoEvento {
+  id_evento: number | string;
+  id_finca: number | string;
+  id_zona: number | string | null;
+  id_usuario_registra: number | string | null;
+  titulo: string;
+  tipo_labor: TipoLaborCultivo;
+  fecha_siembra: string | null;
+  fecha_inicio: string;
+  frecuencia_dias: number | null;
+  proxima_fecha: string;
+  notificar_dias_antes: number;
+  estado: EstadoCalendarioCultivo;
+  notas: string | null;
+  nombre_zona: string | null;
+}
+
+/** Alerta calculada por la vista MySQL para labores atrasadas, de hoy o mañana. */
+export interface CalendarioCultivoAlerta {
+  id_evento: number | string;
+  id_finca: number | string;
+  finca_nombre: string;
+  id_zona: number | string | null;
+  nombre_zona: string | null;
+  titulo: string;
+  tipo_labor: TipoLaborCultivo;
+  fecha_siembra: string | null;
+  frecuencia_dias: number | null;
+  proxima_fecha: string;
+  notificar_dias_antes: number;
+  estado: EstadoCalendarioCultivo;
+  notas: string | null;
+  dias_restantes: number;
+  prioridad_alerta: PrioridadAlertaCultivo;
+}
+
 /** Clasificación de los tipos de producto de cacao manejados en inventario y ventas. */
 export type TipoProductoCacao = 'cacao_baba' | 'cacao_fermentado' | 'cacao_seco_premium' | 'cacao_seco_corriente';
 

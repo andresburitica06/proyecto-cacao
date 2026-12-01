@@ -4,7 +4,7 @@
  * los lotes (zonas de cultivo) asociados a cada finca con soporte de lectura por voz.
  */
 import React, { useState } from 'react';
-import { Sprout, Plus, MapPin, User, Trees, Layers, X, Check, Edit, Trash2 } from 'lucide-react';
+import { Sprout, Plus, MapPin, User, Trees, Layers, X, Check, Edit } from 'lucide-react';
 import { Finca, ZonaCultivo } from '../types';
 import { VoiceHelpButton } from './VoiceHelpButton';
 import { voiceAssistant } from '../services/voiceAssistant';
@@ -54,8 +54,6 @@ interface FincasViewProps {
   onAddFinca: (finca: Omit<Finca, 'id' | 'fechaRegistro'>) => Promise<boolean>;
   onUpdateFinca: (id: string, finca: Omit<Finca, 'id' | 'fechaRegistro'>) => void;
   onAddZona: (zona: Omit<ZonaCultivo, 'id'>) => void;
-  onDeleteFinca: (id: string) => void;
-  onDeleteZona: (id: string) => void;
   canAddFinca?: boolean;
   defaultPropietario?: string;
 }
@@ -67,9 +65,7 @@ export const FincasView: React.FC<FincasViewProps> = ({
   onUpdateFinca,
   canAddFinca = false,
   defaultPropietario = '',
-  onAddZona,
-  onDeleteFinca,
-  onDeleteZona
+  onAddZona
 }) => {
   // Estados de control de modales, vista previa y despliegue de lotes por finca
   const [showAddFincaModal, setShowAddFincaModal] = useState(false);
@@ -352,18 +348,6 @@ export const FincasView: React.FC<FincasViewProps> = ({
                               <span>{zona.arbolesEstimados} Árboles</span>
                               <span>•</span>
                               <span>{zona.hectareas} Ha</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (window.confirm(`¿Eliminar el lote "${zona.nombreZona}"?`)) {
-                                    onDeleteZona(zona.id);
-                                    voiceAssistant.speak(`Lote ${zona.nombreZona} eliminado.`);
-                                  }
-                                }}
-                                className="ml-1 px-2 py-1 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-black"
-                              >
-                                Eliminar
-                              </button>
                             </div>
                           </div>
                         ))}
@@ -374,19 +358,6 @@ export const FincasView: React.FC<FincasViewProps> = ({
 
                 <div className="pt-4 mt-4 border-t border-stone-200 flex justify-end">
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (window.confirm(`Â¿Seguro que quieres eliminar la finca "${finca.nombre}"?`)) {
-                          onDeleteFinca(finca.id);
-                          voiceAssistant.speak(`Finca ${finca.nombre} eliminada.`);
-                        }
-                      }}
-                      className="px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      Eliminar
-                    </button>
                     <button
                       type="button"
                       onClick={() =>

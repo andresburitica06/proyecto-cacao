@@ -89,6 +89,12 @@ const canAccessFinca = async (req: AuthRequest, fincaId: number) => {
   return rows.length > 0;
 };
 
+const isValidSqlDate = (value: unknown): value is string => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+
 // -----------------------------------------------------------------------------
 // Funciones auxiliares de preparación y mantenimiento de esquema al iniciar
 // -----------------------------------------------------------------------------
@@ -370,6 +376,180 @@ app.post('/api/clientes/:id/password', auth, admin, async (req, res) => {
 app.get('/api/clientes', auth, admin, async (_req, res) => {
   const [rows] = await pool.query('SELECT u.id_usuario,u.cedula,u.nombre_completo,u.telefono,f.id_finca,f.nombre AS finca FROM usuarios u LEFT JOIN usuario_finca uf ON uf.id_usuario=u.id_usuario LEFT JOIN fincas f ON f.id_finca=uf.id_finca WHERE u.rol <> \'admin\' ORDER BY u.nombre_completo');
   res.json(rows);
+});
+
+// -----------------------------------------------------------------------------
+// Endpoints de calendario de seguimiento del cultivo
+// -----------------------------------------------------------------------------
+
+const calendarLaborTypes = new Set([
+  'siembra', 'abonado', 'fumigacion', 'poda', 'control_maleza', 'cosecha_estimada', 'otro'
+]);
+
+const getCalendarEvent = async (eventId: number) => {
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    `SELECT c.*, z.nombre_zona
+     FROM calendario_cultivo c
+     LEFT JOIN zonas_cultivo z ON z.id_zona=c.id_zona
+     WHERE c.id_evento=? LIMIT 1`,
+    [eventId]
+  );
+  return rows[0] || null;
+};
+
+/**
+ * GET /api/calendario/:idFinca
+ * Lista las labores de una finca accesible al usuario autenticado.
+ */
+app.get('/api/calendario/:idFinca', auth, async (req: AuthRequest, res) => {
+  const fincaId = Number(req.params.idFinca);
+  if (!Number.isInteger(fincaId) || fincaId <= 0) return res.status(400).json({ message: 'Finca inválida.' });
+  if (!(await canAccessFinca(req, fincaId))) return res.status(404).json({ message: 'Finca no encontrada.' });
+
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    `SELECT c.*, z.nombre_zona
+     FROM calendario_cultivo c
+     LEFT JOIN zonas_cultivo z ON z.id_zona=c.id_zona
+     WHERE c.id_finca=?
+     ORDER BY c.proxima_fecha, c.titulo`,
+    [fincaId]
+  );
+  res.json(rows);
+});
+
+/**
+ * GET /api/calendario/alertas/:idFinca
+ * Consulta la vista de alertas para labores vencidas, de hoy o dentro del aviso.
+ */
+app.get('/api/calendario/alertas/:idFinca', auth, async (req: AuthRequest, res) => {
+  const fincaId = Number(req.params.idFinca);
+  if (!Number.isInteger(fincaId) || fincaId <= 0) return res.status(400).json({ message: 'Finca inválida.' });
+  if (!(await canAccessFinca(req, fincaId))) return res.status(404).json({ message: 'Finca no encontrada.' });
+
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    `SELECT * FROM vw_calendario_alertas
+     WHERE id_finca=? AND dias_restantes <= notificar_dias_antes
+     ORDER BY proxima_fecha, titulo`,
+    [fincaId]
+  );
+  res.json(rows);
+});
+
+/**
+ * POST /api/calendario
+ * Programa una labor para una finca accesible y una zona perteneciente a ella.
+ */
+app.post('/api/calendario', auth, async (req: AuthRequest, res) => {
+  const body = req.body as Record<string, unknown> | null;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return res.status(400).json({ message: 'Los datos de la labor no son válidos.' });
+  }
+
+  const fincaId = Number(body.id_finca);
+  const zonaId = body.id_zona === null || body.id_zona === undefined || body.id_zona === ''
+    ? null
+    : Number(body.id_zona);
+  const title = typeof body.titulo === 'string' ? body.titulo.trim() : '';
+  const laborType = typeof body.tipo_labor === 'string' && calendarLaborTypes.has(body.tipo_labor)
+    ? body.tipo_labor
+    : null;
+  const plantingDate: string | null = typeof body.fecha_siembra === 'string' && body.fecha_siembra !== ''
+    ? body.fecha_siembra
+    : null;
+  const startDate = typeof body.fecha_inicio === 'string' ? body.fecha_inicio : '';
+  const frequency = body.frecuencia_dias === null || body.frecuencia_dias === undefined || body.frecuencia_dias === ''
+    ? null
+    : Number(body.frecuencia_dias);
+  const notifyDays = body.notificar_dias_antes === undefined ? 1 : Number(body.notificar_dias_antes);
+  const notesValue = body.notas;
+  if (notesValue !== null && notesValue !== undefined && typeof notesValue !== 'string') {
+    return res.status(400).json({ message: 'Las notas no son válidas.' });
+  }
+  const notes: string | null = typeof notesValue === 'string' ? notesValue : null;
+
+  if (!Number.isInteger(fincaId) || fincaId <= 0) return res.status(400).json({ message: 'Selecciona una finca válida.' });
+  if (zonaId !== null && (!Number.isInteger(zonaId) || zonaId <= 0)) return res.status(400).json({ message: 'Selecciona una zona válida.' });
+  if (!(await canAccessFinca(req, fincaId))) return res.status(404).json({ message: 'Finca no encontrada.' });
+  if (!title || title.length > 150) return res.status(400).json({ message: 'El título es obligatorio y no debe superar 150 caracteres.' });
+  if (!laborType) return res.status(400).json({ message: 'El tipo de labor no es válido.' });
+  if (!isValidSqlDate(startDate)) return res.status(400).json({ message: 'La fecha de inicio no es válida.' });
+  if (plantingDate !== null && !isValidSqlDate(plantingDate)) return res.status(400).json({ message: 'La fecha de siembra no es válida.' });
+  if (frequency !== null && (!Number.isInteger(frequency) || frequency < 1 || frequency > 65535)) {
+    return res.status(400).json({ message: 'La frecuencia debe ser un número entero entre 1 y 65535 días.' });
+  }
+  if (!Number.isInteger(notifyDays) || notifyDays < 0 || notifyDays > 255) {
+    return res.status(400).json({ message: 'Los días de aviso deben ser un número entre 0 y 255.' });
+  }
+  if (zonaId !== null) {
+    const [zones] = await pool.execute<RowDataPacket[]>(
+      'SELECT id_zona FROM zonas_cultivo WHERE id_zona=? AND id_finca=? AND activa=1 LIMIT 1',
+      [zonaId, fincaId]
+    );
+    if (zones.length === 0) return res.status(400).json({ message: 'La zona seleccionada no pertenece a la finca.' });
+  }
+
+  const [result] = await pool.execute<mysql.ResultSetHeader>(
+    `INSERT INTO calendario_cultivo
+       (id_finca,id_zona,id_usuario_registra,titulo,tipo_labor,fecha_siembra,fecha_inicio,frecuencia_dias,proxima_fecha,notificar_dias_antes,estado,notas)
+     VALUES (?,?,?,?,?,?,?,?,?,?,'pendiente',?)`,
+    [fincaId, zonaId, req.user!.id, title, laborType, plantingDate, startDate, frequency, startDate, notifyDays, notes]
+  );
+  const event = await getCalendarEvent(result.insertId);
+  return res.status(201).json(event);
+});
+
+/**
+ * PATCH /api/calendario/:idEvento/completar
+ * Avanza la próxima fecha de una labor recurrente o completa una labor única.
+ */
+app.patch('/api/calendario/:idEvento/completar', auth, async (req: AuthRequest, res) => {
+  const eventId = Number(req.params.idEvento);
+  if (!Number.isInteger(eventId) || eventId <= 0) return res.status(400).json({ message: 'Labor inválida.' });
+  const [events] = await pool.execute<RowDataPacket[]>(
+    'SELECT id_finca,estado FROM calendario_cultivo WHERE id_evento=? LIMIT 1',
+    [eventId]
+  );
+  const event = events[0];
+  if (!event || !(await canAccessFinca(req, Number(event.id_finca)))) {
+    return res.status(404).json({ message: 'Labor no encontrada.' });
+  }
+  if (event.estado !== 'pendiente') return res.status(409).json({ message: 'Esta labor ya no está pendiente.' });
+
+  const [result] = await pool.execute<mysql.ResultSetHeader>(
+    `UPDATE calendario_cultivo
+     SET proxima_fecha=CASE
+           WHEN frecuencia_dias IS NOT NULL AND frecuencia_dias > 0
+             THEN DATE_ADD(proxima_fecha, INTERVAL frecuencia_dias DAY)
+           ELSE proxima_fecha
+         END,
+         estado=CASE
+           WHEN frecuencia_dias IS NOT NULL AND frecuencia_dias > 0 THEN 'pendiente'
+           ELSE 'completado'
+         END
+     WHERE id_evento=? AND estado='pendiente'`,
+    [eventId]
+  );
+  if (result.affectedRows === 0) return res.status(409).json({ message: 'La labor ya fue actualizada.' });
+  return res.json(await getCalendarEvent(eventId));
+});
+
+/**
+ * DELETE /api/calendario/:idEvento
+ * Elimina una labor si el usuario tiene acceso a la finca asociada.
+ */
+app.delete('/api/calendario/:idEvento', auth, async (req: AuthRequest, res) => {
+  const eventId = Number(req.params.idEvento);
+  if (!Number.isInteger(eventId) || eventId <= 0) return res.status(400).json({ message: 'Labor inválida.' });
+  const [events] = await pool.execute<RowDataPacket[]>(
+    'SELECT id_finca FROM calendario_cultivo WHERE id_evento=? LIMIT 1',
+    [eventId]
+  );
+  const event = events[0];
+  if (!event || !(await canAccessFinca(req, Number(event.id_finca)))) {
+    return res.status(404).json({ message: 'Labor no encontrada.' });
+  }
+  await pool.execute('DELETE FROM calendario_cultivo WHERE id_evento=?', [eventId]);
+  return res.status(204).send();
 });
 
 // -----------------------------------------------------------------------------

@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { ActiveTab, Navbar } from './components/Navbar';
 import { VoiceAssistantBar } from './components/VoiceAssistantBar';
 import { AuthView } from './components/AuthView';
@@ -17,10 +17,11 @@ import { VentasCajaView } from './components/VentasCajaView';
 import { AdminClientsView } from './components/AdminClientsView';
 import { DatabaseSetupView } from './components/DatabaseSetupView';
 import { ProfileView } from './components/ProfileView';
+import { CultivationCalendarView } from './components/CultivationCalendarView';
 import {
   createClienteComprador, createFinca, createInventario, createMovimientoCaja, createRecoleccion,
-  createVenta, createZona, deleteFinca, deleteZona, fetchAdminClients, fetchFincas,
-  fetchInventario, fetchMovimientosCaja, fetchRecolecciones, fetchVentas, fetchZonas,
+  createVenta, createZona, fetchAdminClients, fetchFincas,
+  fetchCalendarioAlertas, fetchInventario, fetchMovimientosCaja, fetchRecolecciones, fetchVentas, fetchZonas,
   fetchClientesCompradores, resetUserPassword, updateFinca, updateInventario,
   updateRecoleccion, recoverPasswordApi
 } from './services/api';
@@ -46,6 +47,7 @@ const MODULE_BACKGROUNDS: Record<string, { src: string; alt: string }> = {
 
 import { 
   Finca, 
+  CalendarioCultivoAlerta,
   ZonaCultivo, 
   Recoleccion, 
   ProductoInventario, 
@@ -131,6 +133,11 @@ export default function App() {
   const [authToken, setAuthToken] = useState(() => sessionStorage.getItem('cacao_token') || '');
   const [adminUsers, setAdminUsers] = useState<Usuario[]>([]);
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
+  const [fincasLoaded, setFincasLoaded] = useState(false);
+  const [calendarAlerts, setCalendarAlerts] = useState<CalendarioCultivoAlerta[]>([]);
+  const [calendarAlertsError, setCalendarAlertsError] = useState('');
+  const [calendarRefreshKey, setCalendarRefreshKey] = useState(0);
+  const [tomorrowNoticeDismissed, setTomorrowNoticeDismissed] = useState(false);
 
   // Estados principales del dominio cacaotero sincronizados con el backend
   const [fincas, setFincas] = useState<Finca[]>(() => {
@@ -165,6 +172,7 @@ export default function App() {
   const [quickOpenHarvest, setQuickOpenHarvest] = useState(false);
   const [quickOpenSale, setQuickOpenSale] = useState(false);
   const [quickOpenExpense, setQuickOpenExpense] = useState(false);
+  const [harvestView, setHarvestView] = useState<'registro' | 'calendario'>('registro');
 
   // Persiste o elimina la información del usuario activo en la sesión de esta pestaña
   useEffect(() => {
@@ -312,8 +320,13 @@ export default function App() {
 
   // Carga el listado de fincas visibles para el usuario autenticado
   useEffect(() => {
-    if (!authToken || !currentUser) return;
+    if (!authToken || !currentUser) {
+      setFincasLoaded(false);
+      setFincas([]);
+      return;
+    }
     let cancelled = false;
+    setFincasLoaded(false);
     fetchFincas(authToken)
       .then((rows) => {
         if (cancelled) return;
@@ -331,14 +344,41 @@ export default function App() {
           nivelTecnificacion: row.nivel_tecnificacion || undefined,
           fechaRegistro: String(row.creado_en).slice(0, 10)
         })));
+        setFincasLoaded(true);
       })
       .catch((error) => {
         if (!cancelled && !(error instanceof Error && error.message.toLowerCase().includes('sesión inválida'))) {
+          setFincasLoaded(false);
           window.alert(error instanceof Error ? error.message : 'No fue posible cargar las fincas.');
         }
       });
     return () => { cancelled = true; };
   }, [authToken, currentUser]);
+
+  // Mantiene el badge y los avisos actualizados para todas las fincas accesibles.
+  useEffect(() => {
+    if (!authToken || !currentUser || !fincasLoaded) {
+      setCalendarAlerts([]);
+      setCalendarAlertsError('');
+      return;
+    }
+
+    let cancelled = false;
+    Promise.all(fincas.map((farm) => fetchCalendarioAlertas(authToken, farm.id)))
+      .then((alertsByFarm) => {
+        if (cancelled) return;
+        setCalendarAlerts(alertsByFarm.flat());
+        setCalendarAlertsError('');
+        setTomorrowNoticeDismissed(false);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setCalendarAlerts([]);
+        setCalendarAlertsError(error instanceof Error ? error.message : 'No fue posible cargar las alertas del calendario.');
+      });
+
+    return () => { cancelled = true; };
+  }, [authToken, calendarRefreshKey, currentUser, fincas, fincasLoaded]);
 
   // Carga el directorio de productores únicamente cuando el usuario tiene rol de administrador
   useEffect(() => {
@@ -461,22 +501,6 @@ export default function App() {
     }
   };
 
-  // Desactiva una finca en la API y limpia del estado local sus registros dependientes
-  const handleDeleteFinca = async (id: string) => {
-    if (!authToken) return;
-    try {
-      await deleteFinca(authToken, id);
-      setFincas(prev => prev.filter(finca => finca.id !== id));
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible desactivar la finca.');
-    }
-    setZonas(prev => prev.filter(zona => zona.fincaId !== id));
-    setRecolecciones(prev => prev.filter(rec => rec.fincaId !== id));
-    setInventario(prev => prev.filter(item => item.fincaId !== id));
-    setVentas(prev => prev.filter(venta => venta.fincaId !== id));
-    setCaja(prev => prev.filter(mov => mov.referenciaId ? ventas.some(venta => venta.id === mov.referenciaId && venta.fincaId !== id) : true));
-  };
-
   // Registra un nuevo lote o zona de cultivo en una finca
   const handleAddZona = async (newZonaData: Omit<ZonaCultivo, 'id'>) => {
     if (!authToken) return;
@@ -493,17 +517,6 @@ export default function App() {
       }]);
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'No fue posible guardar el lote.');
-    }
-  };
-
-  // Elimina un lote o zona de cultivo existente
-  const handleDeleteZona = async (id: string) => {
-    if (!authToken) return;
-    try {
-      await deleteZona(authToken, id);
-      setZonas(prev => prev.filter(zona => zona.id !== id));
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible eliminar el lote.');
     }
   };
 
@@ -846,6 +859,9 @@ export default function App() {
   const cajaIngresos = cajaVisible.filter(c => c.tipo === 'ingreso').reduce((a, b) => a + b.monto, 0);
   const cajaEgresos = cajaVisible.filter(c => c.tipo === 'egreso').reduce((a, b) => a + b.monto, 0);
   const cajaSaldoDia = cajaIngresos - cajaEgresos;
+  const tomorrowAlerts = calendarAlerts.filter(
+    (alert) => alert.prioridad_alerta === 'manana' || Number(alert.dias_restantes) === 1
+  );
 
   // Textos para el asistente de voz por pestaña
   const screenTitles: Record<ActiveTab, { title: string; speech: string }> = {
@@ -936,7 +952,43 @@ export default function App() {
         isAdmin={isAdmin}
         onLogout={handleLogout}
         onOpenProfile={() => setActiveTab('perfil')}
+        calendarAlertCount={calendarAlerts.length}
+        onOpenHarvest={() => setHarvestView('registro')}
       />
+
+      {calendarAlertsError && (
+        <div className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-7xl rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800" role="alert">
+          No se pudieron consultar las alertas del calendario: {calendarAlertsError}
+        </div>
+      )}
+      {!tomorrowNoticeDismissed && tomorrowAlerts.length > 0 && (
+        <div className="mx-auto mt-3 flex w-[calc(100%-1.5rem)] max-w-7xl items-start justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 shadow-sm" role="status">
+          <div>
+            <p className="font-black">Aviso de labores para mañana</p>
+            <ul className="mt-1 space-y-1 text-sm">
+              {tomorrowAlerts.slice(0, 3).map((alert) => (
+                <li key={`${alert.id_finca}-${alert.id_evento}`}>
+                  {alert.titulo}{alert.nombre_zona ? ` · ${alert.nombre_zona}` : ''} · {alert.finca_nombre}
+                </li>
+              ))}
+            </ul>
+            {tomorrowAlerts.length > 3 && <p className="mt-1 text-sm">Y {tomorrowAlerts.length - 3} labor(es) más.</p>}
+            <button
+              type="button"
+              onClick={() => {
+                setHarvestView('calendario');
+                setActiveTab('recoleccion');
+              }}
+              className="mt-2 text-sm font-bold underline"
+            >
+              Abrir calendario
+            </button>
+          </div>
+          <button type="button" onClick={() => setTomorrowNoticeDismissed(true)} aria-label="Cerrar aviso" className="rounded p-1 hover:bg-amber-100">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      )}
 
       {/* 3. Área Principal de Contenido del Módulo */}
       <main className="flex-1 relative overflow-hidden bg-[#1C0D02]">
@@ -960,6 +1012,48 @@ export default function App() {
             onUserUpdated={handleProfileUpdated}
             photoUrl={currentUser.fotoPerfil}
             onPhotoUpdated={handleProfilePhotoUpdated}
+          />
+        )}
+
+        {activeTab === 'recoleccion' && (
+          <div className="mb-5 flex flex-wrap gap-2 rounded-2xl border border-[#E6DDD0] bg-[#FAF6F0]/95 p-2 shadow-sm" role="tablist" aria-label="Secciones de cosecha">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={harvestView === 'registro'}
+              onClick={() => setHarvestView('registro')}
+              className={`rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                harvestView === 'registro' ? 'bg-[#005F3C] text-white shadow-sm' : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              Registrar cosecha
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={harvestView === 'calendario'}
+              onClick={() => setHarvestView('calendario')}
+              className={`rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                harvestView === 'calendario' ? 'bg-[#005F3C] text-white shadow-sm' : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              Calendario Cultivo
+              {calendarAlerts.length > 0 && (
+                <span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-black text-white">
+                  {calendarAlerts.length > 99 ? '99+' : calendarAlerts.length}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'recoleccion' && harvestView === 'calendario' && (
+          <CultivationCalendarView
+            token={authToken}
+            fincas={fincasVisibles}
+            zonas={zonasVisibles}
+            defaultFincaId={currentUser.fincaId}
+            onCalendarChanged={() => setCalendarRefreshKey((key) => key + 1)}
           />
         )}
 
@@ -999,13 +1093,11 @@ export default function App() {
             canAddFinca={true}
             defaultPropietario={currentUser?.nombreCompleto || ''}
             onAddZona={handleAddZona}
-            onDeleteFinca={handleDeleteFinca}
-            onDeleteZona={handleDeleteZona}
           />
         )}
 
         {/* Módulo de registro y seguimiento de recolecciones */}
-        {activeTab === 'recoleccion' && (
+        {activeTab === 'recoleccion' && harvestView === 'registro' && (
           <RecoleccionView
             fincas={fincasVisibles}
             zonas={zonasVisibles}
