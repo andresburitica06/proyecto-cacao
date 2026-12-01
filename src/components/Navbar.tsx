@@ -20,6 +20,8 @@ interface NavbarProps {
   isAdmin?: boolean;
   onLogout?: () => void;
   onOpenProfile?: () => void;
+  calendarAlertCount?: number;
+  onOpenHarvest?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -30,11 +32,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
   isAdmin = false,
   onLogout,
-  onOpenProfile
+  onOpenProfile,
+  calendarAlertCount = 0,
+  onOpenHarvest
 }) => {
   // Cambia la pestaña activa y anuncia el cambio mediante el asistente de voz
   const handleTabClick = (tab: ActiveTab, label: string) => {
     setActiveTab(tab);
+    if (tab === 'recoleccion') onOpenHarvest?.();
     voiceAssistant.speak(`Abriendo pestaña: ${label}`, false);
   };
 
@@ -214,6 +219,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="flex items-center gap-2">
                   <Icon className={`w-5 h-5 ${isActive ? 'text-amber-300' : 'text-amber-400'}`} />
                   <span className="font-extrabold text-base sm:text-lg leading-tight">{item.label}</span>
+                  {item.id === 'recoleccion' && calendarAlertCount > 0 && (
+                    <span
+                      className="min-w-5 rounded-full bg-rose-600 px-1.5 py-0.5 text-center text-[11px] font-black text-white"
+                      aria-label={`${calendarAlertCount} alertas del calendario`}
+                      title={`${calendarAlertCount} alertas del calendario`}
+                    >
+                      {calendarAlertCount > 99 ? '99+' : calendarAlertCount}
+                    </span>
+                  )}
                 </div>
                 <span className={`text-xs font-medium ${isActive ? 'text-amber-100 font-semibold' : 'text-amber-200/80'}`}>
                   {item.subtitle}
