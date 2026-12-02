@@ -22,6 +22,9 @@ import type { RowDataPacket } from 'mysql2/promise';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ensureMarketHistoryTable, getCacaoMarketForecast } from './cacaoMarket';
+import { ensureCultivationCalendarSchema } from './calendarSchema';
+import { isPasswordAcceptable, WEAK_PASSWORD_MESSAGE } from './passwordPolicy';
+import { confirmRecoveryCode, ensurePasswordRecoveryTable, requestRecoveryCode } from './passwordRecovery';
 
 // -----------------------------------------------------------------------------
 // Carga manual de variables de entorno desde el archivo `.env` en la raíz
@@ -41,9 +44,15 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-// Validación de variables obligatorias antes de crear el pool de base de datos
+// Validación de variables obligatorias y fortaleza del secreto JWT antes de iniciar
 const required = ['DB_HOST', 'DB_NAME', 'DB_USER', 'JWT_SECRET'] as const;
 for (const key of required) if (!process.env[key]) throw new Error(`Falta ${key} en .env`);
+
+const jwtSecret = process.env.JWT_SECRET!.trim();
+const weakJwtSecrets = new Set(['1234', 'secret', 'jwt_secret', 'cambia-esta-clave-por-una-larga-y-privada']);
+if (jwtSecret.length < 32 || weakJwtSecrets.has(jwtSecret.toLowerCase())) {
+  throw new Error('JWT_SECRET es débil o de ejemplo. Define una clave aleatoria de al menos 32 caracteres en .env.');
+}
 
 // -----------------------------------------------------------------------------
 // Configuración del pool de conexiones MySQL y la aplicación Express
@@ -53,6 +62,18 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+const wrapAsync = <T>(handler: T): T =>
+  typeof handler === 'function' && handler.length < 4
+    ? (((req: Request, res: Response, next: NextFunction) =>
+        Promise.resolve((handler as express.RequestHandler)(req, res, next)).catch(next)) as unknown as T)
+    : handler;
+
+for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
+  const original = app[method].bind(app) as (...args: unknown[]) => unknown;
+  (app as unknown as Record<string, (...args: unknown[]) => unknown>)[method] = (...args: unknown[]) =>
+    args.length > 1 ? original(args[0], ...args.slice(1).map(wrapAsync)) : original(...args);
+}
+
 // -----------------------------------------------------------------------------
 // Autenticación (JWT) y middlewares de autorización
 // -----------------------------------------------------------------------------
@@ -61,16 +82,18 @@ app.use(express.json());
 type AuthRequest = Request & { user?: { id: number; rol: string } };
 
 /** Firma un token JWT con el identificador y rol del usuario (vigencia de 8 horas). */
-const sign = (id: number, rol: string) => jwt.sign({ id, rol }, process.env.JWT_SECRET!, { expiresIn: '8h' });
+const sign = (id: number, rol: string) =>
+  jwt.sign({ id, rol }, jwtSecret, { algorithm: 'HS256', expiresIn: '8h' });
 
 /**
  * Middleware de autenticación: verifica el encabezado `Authorization: Bearer <token>`,
  * decodifica el JWT y adjunta `req.user`. Responde 401 si falta o es inválido.
  */
 const auth = (req: AuthRequest, res: Response, next: NextFunction) => {
-  const token = req.headers.authorization?.replace('Bearer ', '');
+  const header = req.headers.authorization;
+  const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : '';
   if (!token) return res.status(401).json({ message: 'Sesión requerida.' });
-  try { req.user = jwt.verify(token, process.env.JWT_SECRET!) as { id: number; rol: string }; next(); }
+  try { req.user = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] }) as { id: number; rol: string }; next(); }
   catch { return res.status(401).json({ message: 'Sesión inválida.' }); }
 };
 
@@ -165,14 +188,15 @@ app.get('/api/health', async (_req, res) => {
  */
 app.post('/api/auth/register', async (req, res) => {
   const { cedula, nombreCompleto, telefono, correo, password, nombreFinca, municipio = 'Por completar' } = req.body;
-  if (![cedula, nombreCompleto, correo, password, nombreFinca].every((value: unknown) => typeof value === 'string' && value.trim()) || password.length < 4) return res.status(400).json({ message: 'Completa los datos requeridos. La contraseña debe tener mínimo 4 caracteres.' });
+  if (![cedula, nombreCompleto, correo, password, nombreFinca].every((value: unknown) => typeof value === 'string' && value.trim())) return res.status(400).json({ message: 'Completa todos los datos requeridos.' });
+  if (!isPasswordAcceptable(password)) return res.status(400).json({ message: WEAK_PASSWORD_MESSAGE });
   const cleanEmail = correo.trim().toLowerCase();
   if (cleanEmail.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return res.status(400).json({ message: 'Ingresa un correo electrónico válido.' });
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
     const hash = await bcrypt.hash(password, 12);
-    const [userResult] = await connection.execute<mysql.ResultSetHeader>('INSERT INTO usuarios (cedula,nombre_completo,telefono,password_hash,rol) VALUES (?,?,?,?,\'productor\')', [cedula.trim(), nombreCompleto.trim(), telefono?.trim() || null, hash]);
+    const [userResult] = await connection.execute<mysql.ResultSetHeader>('INSERT INTO usuarios (cedula,nombre_completo,telefono,correo,password_hash,rol) VALUES (?,?,?,?,?,\'productor\')', [cedula.trim(), nombreCompleto.trim(), telefono?.trim() || null, cleanEmail, hash]);
     const [farmResult] = await connection.execute<mysql.ResultSetHeader>('INSERT INTO fincas (nombre,propietario,municipio,hectareas_total,hectareas_cacao) VALUES (?,?,?,0,0)', [nombreFinca.trim(), nombreCompleto.trim(), municipio.trim()]);
     await connection.execute('INSERT INTO usuario_finca (id_usuario,id_finca,rol_en_finca) VALUES (?,?,\'propietario\')', [userResult.insertId, farmResult.insertId]);
     await connection.commit();
@@ -199,53 +223,19 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // -----------------------------------------------------------------------------
-// Recuperación de contraseña (auto-servicio sin intervención del admin)
+// Recuperación de contraseña verificada con código OTP de 6 dígitos al correo
 // -----------------------------------------------------------------------------
 
-/**
- * POST /api/auth/recover
- * Restablece la contraseña del usuario verificando cédula + celular.
- * Bloquea cuentas admin. Límite: 5 intentos fallidos por cédula cada 15 min.
- */
-const recoverAttempts = new Map<string, { count: number; firstAttempt: number }>();
+app.post('/api/auth/recover/request', async (req, res) => {
+  const { cedula, correo } = req.body || {};
+  const result = await requestRecoveryCode(pool, jwtSecret, cedula, correo);
+  return res.status(result.status).json(result.body);
+});
 
-app.post('/api/auth/recover', async (req, res) => {
-  const { cedula, celular, nuevaPassword } = req.body;
-  if (!cedula || !celular || !nuevaPassword || String(nuevaPassword).trim().length < 4) {
-    return res.status(400).json({ message: 'Completa todos los campos. La contraseña debe tener mínimo 4 caracteres.' });
-  }
-
-  const key = String(cedula).trim();
-  const now = Date.now();
-  const attempts = recoverAttempts.get(key);
-  if (attempts) {
-    if (now - attempts.firstAttempt < 15 * 60 * 1000) {
-      if (attempts.count >= 5) {
-        return res.status(429).json({ message: 'Demasiados intentos fallidos. Intenta de nuevo en 15 minutos.' });
-      }
-    } else {
-      recoverAttempts.delete(key);
-    }
-  }
-
-  const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT u.id_usuario, u.rol FROM usuarios u
-     WHERE u.cedula = ? AND u.telefono = ? AND u.activo = 1
-     LIMIT 1`,
-    [String(cedula).trim(), String(celular).trim()]
-  );
-
-  const user = rows[0];
-  if (!user || user.rol === 'admin') {
-    const cur = recoverAttempts.get(key) || { count: 0, firstAttempt: now };
-    recoverAttempts.set(key, { count: cur.count + 1, firstAttempt: cur.firstAttempt });
-    return res.status(400).json({ message: 'Los datos no coinciden con ningún usuario registrado.' });
-  }
-
-  const hash = await bcrypt.hash(String(nuevaPassword).trim(), 12);
-  await pool.execute('UPDATE usuarios SET password_hash = ? WHERE id_usuario = ?', [hash, user.id_usuario]);
-  recoverAttempts.delete(key);
-  res.json({ ok: true, message: 'Contraseña actualizada correctamente.' });
+app.post('/api/auth/recover/confirm', async (req, res) => {
+  const { cedula, correo, codigo, nuevaPassword } = req.body || {};
+  const result = await confirmRecoveryCode(pool, jwtSecret, cedula, correo, codigo, nuevaPassword);
+  return res.status(result.status).json(result.body);
 });
 
 type PublicUserProfile = RowDataPacket & {
@@ -362,7 +352,7 @@ app.post('/api/clientes/:id/password', auth, admin, async (req, res) => {
   const userId = Number(req.params.id);
   const { password } = req.body;
   if (!Number.isInteger(userId) || userId <= 0) return res.status(400).json({ message: 'Usuario inválido.' });
-  if (typeof password !== 'string' || password.trim().length < 4) return res.status(400).json({ message: 'La contraseña debe tener mínimo 4 caracteres.' });
+  if (typeof password !== 'string' || !isPasswordAcceptable(password.trim())) return res.status(400).json({ message: WEAK_PASSWORD_MESSAGE });
 
   const [result] = await pool.execute<mysql.ResultSetHeader>('UPDATE usuarios SET password_hash=? WHERE id_usuario=? AND rol <> \'admin\'', [await bcrypt.hash(password.trim(), 12), userId]);
   if (result.affectedRows === 0) return res.status(404).json({ message: 'Usuario no encontrado.' });
@@ -1245,15 +1235,30 @@ app.put('/api/state', auth, async (req: AuthRequest, res) => {
 // -----------------------------------------------------------------------------
 
 /** Middleware global de errores no controlados: registra el detalle y responde HTTP 500. */
-app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => { console.error(error); res.status(500).json({ message: 'Error interno del servidor.' }); });
+app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
+  console.error(error);
+  if (res.headersSent) return next(error);
+  res.status(500).json({ message: 'Error interno del servidor.' });
+});
 
-/** Crea la cuenta de administrador por defecto (`admin` / `admin123`) si aún no existe. */
+/** Crea el administrador inicial solo desde variables de entorno si aún no existe ninguno. */
 const ensureDefaultAdmin = async () => {
-  const [rows] = await pool.query<RowDataPacket[]>('SELECT id_usuario FROM usuarios WHERE cedula = \'admin\' LIMIT 1');
+  const [rows] = await pool.query<RowDataPacket[]>('SELECT id_usuario FROM usuarios WHERE rol = \'admin\' LIMIT 1');
   if (rows.length > 0) return;
 
-  const passwordHash = await bcrypt.hash('admin123', 12);
-  await pool.execute('INSERT INTO usuarios (cedula,nombre_completo,telefono,password_hash,rol) VALUES (?,?,?,?,\'admin\')', ['admin', 'Administrador ADSO', null, passwordHash]);
+  const adminCedula = (process.env.ADMIN_CEDULA || 'admin').trim();
+  const initialPassword = (process.env.ADMIN_INITIAL_PASSWORD || '').trim();
+  if (initialPassword.length < 8) {
+    console.warn('[seguridad] No existe cuenta admin. Define ADMIN_INITIAL_PASSWORD (>= 8 caracteres) en .env una sola vez para crearla.');
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(initialPassword, 12);
+  await pool.execute(
+    'INSERT INTO usuarios (cedula,nombre_completo,telefono,password_hash,rol) VALUES (?,?,?,?,\'admin\')',
+    [adminCedula, 'Administrador ADSO', null, passwordHash]
+  );
+  console.info(`[seguridad] Cuenta admin '${adminCedula}' creada. Elimina ADMIN_INITIAL_PASSWORD de .env tras el primer arranque.`);
 };
 
 /** Rellena el propietario en fincas existentes sin propietario usando el dueño en `usuario_finca`. */
@@ -1271,6 +1276,8 @@ const ensureFincaPropietario = async () => {
 const startServer = async () => {
   await ensureWorkspaceStateTable();
   await ensureMarketHistoryTable(pool);
+  await ensureCultivationCalendarSchema(pool);
+  await ensurePasswordRecoveryTable(pool);
   await ensureBuyerOwnershipColumn();
   await ensureRecoleccionMalEstadoColumn();
   await ensureFincaPropietario();

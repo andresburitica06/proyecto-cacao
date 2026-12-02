@@ -1,0 +1,194 @@
+import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import bcrypt from 'bcryptjs';
+import nodemailer from 'nodemailer';
+import type mysql from 'mysql2/promise';
+import type { RowDataPacket } from 'mysql2/promise';
+import { isPasswordAcceptable, WEAK_PASSWORD_MESSAGE } from './passwordPolicy';
+
+const OTP_TTL_MINUTES = 10;
+const OTP_COOLDOWN_SECONDS = 60;
+const OTP_MAX_ATTEMPTS = 5;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const hashOtp = (code: string, secret: string) =>
+  crypto.createHmac('sha256', secret).update(code).digest('hex');
+
+const safeHashEqual = (a: string, b: string) => {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+};
+
+export async function ensurePasswordRecoveryTable(pool: mysql.Pool): Promise<void> {
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS recuperacion_password_otp (
+      id_otp BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+      id_usuario BIGINT UNSIGNED NOT NULL,
+      codigo_hash CHAR(64) NOT NULL,
+      intentos TINYINT UNSIGNED NOT NULL DEFAULT 0,
+      expira_en DATETIME NOT NULL,
+      usado TINYINT(1) NOT NULL DEFAULT 0,
+      creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_otp_usuario_activo (id_usuario, usado, expira_en),
+      FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE CASCADE
+    ) ENGINE=InnoDB
+  `);
+}
+
+async function sendRecoveryEmail(to: string, code: string, name: string): Promise<void> {
+  const host = process.env.SMTP_HOST?.trim();
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS?.trim();
+
+  if (!host || !user || !pass) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('El servicio de correo SMTP no está configurado.');
+    }
+    console.info(`[recuperacion-dev] Código OTP para ${to}: ${code} (vence en ${OTP_TTL_MINUTES} min)`);
+    return;
+  }
+
+  const port = Number(process.env.SMTP_PORT || 587);
+  // Resuelve IPv4 con el DNS del sistema para evitar timeouts IPv6 del resolver interno de nodemailer en Windows/Wi-Fi.
+  const smtpAddress = net.isIP(host) ? host : (await dns.lookup(host, { family: 4 })).address;
+  const transporter = nodemailer.createTransport({
+    host: smtpAddress,
+    port,
+    secure: port === 465,
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 20_000,
+    tls: { servername: host },
+    auth: { user, pass }
+  });
+
+  await transporter.sendMail({
+    from: process.env.SMTP_FROM?.trim() || user,
+    to,
+    subject: 'AppCacao - Código de recuperación de contraseña',
+    text: `Hola ${name},\n\nTu código de verificación es: ${code}\nVence en ${OTP_TTL_MINUTES} minutos.\n\nSi no solicitaste este cambio, ignora este mensaje.`
+  });
+}
+
+export async function requestRecoveryCode(
+  pool: mysql.Pool,
+  secret: string,
+  cedula: unknown,
+  correo: unknown
+): Promise<{ status: number; body: { ok?: boolean; message: string } }> {
+  const cleanCedula = typeof cedula === 'string' ? cedula.trim() : '';
+  const cleanEmail = typeof correo === 'string' ? correo.trim().toLowerCase() : '';
+  if (!cleanCedula || !cleanEmail || cleanEmail.length > 150 || !EMAIL_REGEX.test(cleanEmail)) {
+    return { status: 400, body: { message: 'Ingresa tu cédula y un correo electrónico válido.' } };
+  }
+
+  const [users] = await pool.execute<RowDataPacket[]>(
+    `SELECT id_usuario, nombre_completo, rol FROM usuarios
+     WHERE cedula = ? AND LOWER(correo) = ? AND activo = 1 LIMIT 1`,
+    [cleanCedula, cleanEmail]
+  );
+  const user = users[0];
+  if (!user || user.rol === 'admin') {
+    return { status: 400, body: { message: 'La cédula o el correo electrónico no coinciden con ninguna cuenta registrada.' } };
+  }
+
+  const [recent] = await pool.execute<RowDataPacket[]>(
+    `SELECT 1 FROM recuperacion_password_otp
+     WHERE id_usuario = ? AND creado_en > DATE_SUB(NOW(), INTERVAL ? SECOND) LIMIT 1`,
+    [user.id_usuario, OTP_COOLDOWN_SECONDS]
+  );
+  if (recent.length > 0) {
+    return { status: 429, body: { message: 'Espera un minuto antes de solicitar otro código.' } };
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const codeHash = hashOtp(code, secret);
+
+  await pool.execute('UPDATE recuperacion_password_otp SET usado = 1 WHERE id_usuario = ? AND usado = 0', [user.id_usuario]);
+  const [insertResult] = await pool.execute<mysql.ResultSetHeader>(
+    `INSERT INTO recuperacion_password_otp (id_usuario, codigo_hash, expira_en)
+     VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? MINUTE))`,
+    [user.id_usuario, codeHash, OTP_TTL_MINUTES]
+  );
+
+  try {
+    await sendRecoveryEmail(cleanEmail, code, String(user.nombre_completo || 'Productor'));
+  } catch (error) {
+    await pool.execute('DELETE FROM recuperacion_password_otp WHERE id_otp = ?', [insertResult.insertId]);
+    console.error('[recuperacion] Error enviando correo SMTP:', error);
+    return {
+      status: 503,
+      body: { message: 'No fue posible conectar con el servicio de correo. Verifica tu conexión e intenta de nuevo.' }
+    };
+  }
+
+  return { status: 200, body: { ok: true, message: 'Enviamos un código de 6 dígitos a tu correo registrado.' } };
+}
+
+export async function confirmRecoveryCode(
+  pool: mysql.Pool,
+  secret: string,
+  cedula: unknown,
+  correo: unknown,
+  codigo: unknown,
+  nuevaPassword: unknown
+): Promise<{ status: number; body: { ok?: boolean; message: string } }> {
+  const cleanCedula = typeof cedula === 'string' ? cedula.trim() : '';
+  const cleanEmail = typeof correo === 'string' ? correo.trim().toLowerCase() : '';
+  const cleanCode = typeof codigo === 'string' ? codigo.trim() : '';
+  const cleanPassword = typeof nuevaPassword === 'string' ? nuevaPassword.trim() : '';
+
+  if (!cleanCedula || !EMAIL_REGEX.test(cleanEmail) || !/^\d{6}$/.test(cleanCode)) {
+    return { status: 400, body: { message: 'Verifica tu cédula, correo y el código de 6 dígitos.' } };
+  }
+  if (!isPasswordAcceptable(cleanPassword)) {
+    return { status: 400, body: { message: WEAK_PASSWORD_MESSAGE } };
+  }
+
+  const invalidMsg = { status: 400, body: { message: 'El código es inválido o ya venció.' } };
+
+  const [users] = await pool.execute<RowDataPacket[]>(
+    `SELECT id_usuario, rol FROM usuarios
+     WHERE cedula = ? AND LOWER(correo) = ? AND activo = 1 LIMIT 1`,
+    [cleanCedula, cleanEmail]
+  );
+  const user = users[0];
+  if (!user || user.rol === 'admin') return invalidMsg;
+
+  const [otps] = await pool.execute<RowDataPacket[]>(
+    `SELECT id_otp, codigo_hash, intentos FROM recuperacion_password_otp
+     WHERE id_usuario = ? AND usado = 0 AND expira_en > NOW()
+     ORDER BY id_otp DESC LIMIT 1`,
+    [user.id_usuario]
+  );
+  const otp = otps[0];
+  if (!otp) return invalidMsg;
+
+  const expectedHash = hashOtp(cleanCode, secret);
+  if (!safeHashEqual(String(otp.codigo_hash), expectedHash)) {
+    const nextAttempts = Number(otp.intentos) + 1;
+    await pool.execute(
+      'UPDATE recuperacion_password_otp SET intentos = ?, usado = IF(? >= ?, 1, usado) WHERE id_otp = ?',
+      [nextAttempts, nextAttempts, OTP_MAX_ATTEMPTS, otp.id_otp]
+    );
+    return invalidMsg;
+  }
+
+  const passwordHash = await bcrypt.hash(cleanPassword, 12);
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.execute('UPDATE recuperacion_password_otp SET usado = 1 WHERE id_usuario = ? AND usado = 0', [user.id_usuario]);
+    await connection.execute('UPDATE usuarios SET password_hash = ? WHERE id_usuario = ?', [passwordHash, user.id_usuario]);
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  return { status: 200, body: { ok: true, message: 'Contraseña actualizada correctamente.' } };
+}
