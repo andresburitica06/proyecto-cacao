@@ -18,6 +18,7 @@ import { AdminClientsView } from './components/AdminClientsView';
 import { DatabaseSetupView } from './components/DatabaseSetupView';
 import { ProfileView } from './components/ProfileView';
 import { CultivationCalendarView } from './components/CultivationCalendarView';
+import { AsistenteCacaoChat } from './components/AsistenteCacaoChat';
 import {
   createClienteComprador, createFinca, createInventario, createMovimientoCaja, createRecoleccion,
   createVenta, createZona, fetchAdminClients, fetchFincas,
@@ -966,40 +967,6 @@ export default function App() {
         onOpenHarvest={() => setHarvestView('registro')}
       />
 
-      {calendarAlertsError && (
-        <div className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-7xl rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800" role="alert">
-          No se pudieron consultar las alertas del calendario: {calendarAlertsError}
-        </div>
-      )}
-      {!tomorrowNoticeDismissed && tomorrowAlerts.length > 0 && (
-        <div className="mx-auto mt-3 flex w-[calc(100%-1.5rem)] max-w-7xl items-start justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 shadow-sm" role="status">
-          <div>
-            <p className="font-black">Aviso de labores para mañana</p>
-            <ul className="mt-1 space-y-1 text-sm">
-              {tomorrowAlerts.slice(0, 3).map((alert) => (
-                <li key={`${alert.id_finca}-${alert.id_evento}`}>
-                  {alert.titulo}{alert.nombre_zona ? ` · ${alert.nombre_zona}` : ''} · {alert.finca_nombre}
-                </li>
-              ))}
-            </ul>
-            {tomorrowAlerts.length > 3 && <p className="mt-1 text-sm">Y {tomorrowAlerts.length - 3} labor(es) más.</p>}
-            <button
-              type="button"
-              onClick={() => {
-                setHarvestView('calendario');
-                setActiveTab('recoleccion');
-              }}
-              className="mt-2 text-sm font-bold underline"
-            >
-              Abrir calendario
-            </button>
-          </div>
-          <button type="button" onClick={() => setTomorrowNoticeDismissed(true)} aria-label="Cerrar aviso" className="rounded p-1 hover:bg-amber-100">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-      )}
-
       {/* 3. Área Principal de Contenido del Módulo */}
       <main className="flex-1 relative overflow-hidden bg-[#1C0D02]">
         <img
@@ -1012,6 +979,45 @@ export default function App() {
           className="absolute inset-0 bg-gradient-to-b from-[#FAF6F0]/25 via-[#FAF6F0]/35 to-[#1C0D02]/45 backdrop-blur-[1.5px] pointer-events-none"
         />
         <div className="relative z-10 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
+
+        {calendarAlertsError && (
+          <div className="mb-4 rounded-xl border border-rose-300/80 bg-rose-50/95 px-4 py-3 text-sm font-medium text-rose-800 shadow-lg backdrop-blur-sm" role="alert">
+            No se pudieron consultar las alertas del calendario: {calendarAlertsError}
+          </div>
+        )}
+        {!tomorrowNoticeDismissed && tomorrowAlerts.length > 0 && (
+          <div className="mb-5 flex items-start justify-between gap-3 rounded-2xl border border-amber-300 bg-[#FFF9E8]/95 px-4 py-3 text-amber-950 shadow-lg backdrop-blur-sm sm:px-5" role="status">
+            <div className="min-w-0">
+              <p className="font-black">Aviso de labores para mañana</p>
+              <ul className="mt-1 space-y-1 text-sm">
+                {tomorrowAlerts.slice(0, 3).map((alert) => (
+                  <li key={`${alert.id_finca}-${alert.id_evento}`} className="break-words">
+                    {alert.titulo}{alert.nombre_zona ? ` · ${alert.nombre_zona}` : ''} · {alert.finca_nombre}
+                  </li>
+                ))}
+              </ul>
+              {tomorrowAlerts.length > 3 && <p className="mt-1 text-sm">Y {tomorrowAlerts.length - 3} labor(es) más.</p>}
+              <button
+                type="button"
+                onClick={() => {
+                  setHarvestView('calendario');
+                  setActiveTab('recoleccion');
+                }}
+                className="mt-2 inline-flex rounded font-bold underline decoration-amber-700 underline-offset-2 hover:text-amber-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700"
+              >
+                Abrir calendario
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTomorrowNoticeDismissed(true)}
+              aria-label="Cerrar aviso"
+              className="shrink-0 rounded-lg p-1 hover:bg-amber-200/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        )}
 
         {/* Perfil del usuario autenticado */}
         {activeTab === 'perfil' && (
@@ -1247,6 +1253,11 @@ export default function App() {
         </div>
       </footer>
 
+      <AsistenteCacaoChat
+        token={authToken}
+        fincas={fincasVisibles}
+        defaultFincaId={currentUser.fincaId ? String(currentUser.fincaId) : null}
+      />
     </div>
   );
 }

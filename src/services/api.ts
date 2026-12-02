@@ -33,6 +33,21 @@ export interface ApiAuthUser {
   fincaNombre?: string | null;
 }
 
+export interface CacaoAssistantHistoryItem {
+  role: 'user' | 'model';
+  texto: string;
+}
+
+export interface CacaoAssistantChatInput {
+  mensaje: string;
+  historial: CacaoAssistantHistoryItem[];
+  id_finca: number | null;
+}
+
+export interface CacaoAssistantChatResponse {
+  respuesta: string;
+}
+
 /** Registro de usuario/productor visible en la gestión administrativa. */
 export interface ApiClientRow {
   id_usuario: number;
@@ -316,6 +331,18 @@ export async function fetchCalendarioCultivo(token: string, fincaId: string): Pr
 export async function fetchCalendarioAlertas(token: string, fincaId: string): Promise<CalendarioCultivoAlerta[]> {
   return requestJson<CalendarioCultivoAlerta[]>(`/calendario/alertas/${encodeURIComponent(fincaId)}`, {
     headers: { Authorization: `Bearer ${token}` }
+  });
+}
+
+/** Envía una pregunta al asistente con el historial local y la finca seleccionada. */
+export async function sendCacaoAssistantMessage(
+  token: string,
+  input: CacaoAssistantChatInput
+): Promise<CacaoAssistantChatResponse> {
+  return requestJson<CacaoAssistantChatResponse>('/asistente/chat', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(input)
   });
 }
 
