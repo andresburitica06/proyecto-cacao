@@ -23,8 +23,15 @@ import {
 import cacaoHeroImg from '../assets/images/cacao_plantation_hero_1795534812719.jpg';
 import { voiceAssistant } from '../services/voiceAssistant';
 import { Usuario } from '../types';
-import { loginWithApi, registerWithApi, recoverPasswordApi } from '../services/api';
+import {
+  loginWithApi,
+  registerWithApi,
+  requestPasswordRecoveryApi,
+  confirmPasswordRecoveryApi
+} from '../services/api';
 import { VoiceAssistantBar } from './VoiceAssistantBar';
+import { PasswordStrengthMeter } from './PasswordStrengthMeter';
+import { evaluatePasswordStrength, WEAK_PASSWORD_MESSAGE } from '../utils/passwordStrength';
 
 const CacaoPodOutlineIcon: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
   <svg
@@ -74,7 +81,6 @@ interface AuthViewProps {
   onLoginSuccess: (user: Usuario, token: string) => void;
   onRegisterSuccess: (newUser: Usuario, token: string) => void;
   onLogout?: () => void;
-  onRecoverPassword?: (cedula: string, celular: string, nuevaPassword: string) => Promise<boolean>;
   screenTitle?: string;
   screenTextToRead?: string;
 }
@@ -82,7 +88,6 @@ interface AuthViewProps {
 export const AuthView: React.FC<AuthViewProps> = ({
   onLoginSuccess,
   onRegisterSuccess,
-  onRecoverPassword,
   screenTitle = 'Acceso al Sistema Cacaotero',
   screenTextToRead = 'Ingresa con tu cédula y contraseña, regístrate o recupera tu clave.',
 }) => {
@@ -106,9 +111,11 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [regError, setRegError] = useState('');
   const [regLoading, setRegLoading] = useState(false);
 
-  // --- Recover ---
+  // --- Recover (2 pasos con código OTP por correo) ---
+  const [recStep, setRecStep] = useState<'request' | 'confirm'>('request');
   const [recCedula, setRecCedula] = useState('');
-  const [recCelular, setRecCelular] = useState('');
+  const [recCorreo, setRecCorreo] = useState('');
+  const [recCodigo, setRecCodigo] = useState('');
   const [recNewPassword, setRecNewPassword] = useState('');
   const [recMessage, setRecMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [recLoading, setRecLoading] = useState(false);
@@ -158,7 +165,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
     if (!regCorreo.trim()) return setRegError('Ingresa tu correo electrónico.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regCorreo.trim())) return setRegError('Ingresa un correo electrónico válido.');
     if (!regNombreFinca.trim()) return setRegError('Ingresa el nombre de tu finca.');
-    if (!regPassword.trim() || regPassword.length < 4) return setRegError('La contraseña debe tener al menos 4 caracteres.');
+    if (!evaluatePasswordStrength(regPassword).isAcceptable) return setRegError(WEAK_PASSWORD_MESSAGE);
 
     setRegLoading(true);
     try {
@@ -197,35 +204,45 @@ export const AuthView: React.FC<AuthViewProps> = ({
     e.preventDefault();
     setRecMessage(null);
 
-    if (!recCedula.trim() || !recCelular.trim()) {
-      setRecMessage({ type: 'err', text: 'Ingresa tu cédula y número de celular registrado.' });
+    if (!recCedula.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recCorreo.trim())) {
+      setRecMessage({ type: 'err', text: 'Ingresa tu cédula y tu correo electrónico registrado.' });
       return;
     }
-    if (!recNewPassword.trim() || recNewPassword.length < 4) {
-      setRecMessage({ type: 'err', text: 'La nueva contraseña debe tener al menos 4 caracteres.' });
+
+    if (recStep === 'request') {
+      setRecLoading(true);
+      try {
+        const res = await requestPasswordRecoveryApi(recCedula.trim(), recCorreo.trim().toLowerCase());
+        setRecStep('confirm');
+        setRecMessage({ type: 'ok', text: res.message });
+        voiceAssistant.speak('Código enviado. Revisa tu correo e ingresa los seis dígitos.', false);
+      } catch (err: unknown) {
+        setRecMessage({ type: 'err', text: err instanceof Error ? err.message : 'No fue posible enviar el código.' });
+      } finally {
+        setRecLoading(false);
+      }
+      return;
+    }
+
+    if (!/^\d{6}$/.test(recCodigo.trim())) {
+      setRecMessage({ type: 'err', text: 'Ingresa el código de 6 dígitos enviado a tu correo.' });
+      return;
+    }
+    if (!evaluatePasswordStrength(recNewPassword.trim()).isAcceptable) {
+      setRecMessage({ type: 'err', text: WEAK_PASSWORD_MESSAGE });
       return;
     }
 
     setRecLoading(true);
     try {
-      if (onRecoverPassword) {
-        const ok = await onRecoverPassword(recCedula.trim(), recCelular.trim(), recNewPassword.trim());
-        if (ok) {
-          setRecMessage({ type: 'ok', text: 'Contraseña actualizada correctamente. Ya puedes ingresar con tu nueva clave.' });
-          voiceAssistant.speak('Contraseña actualizada correctamente.', false);
-          setRecNewPassword('');
-        } else {
-          setRecMessage({ type: 'err', text: 'Los datos no coinciden con ningún usuario registrado.' });
-        }
-      } else {
-        await recoverPasswordApi(recCedula.trim(), recCelular.trim(), recNewPassword.trim());
-        setRecMessage({ type: 'ok', text: 'Contraseña actualizada correctamente. Ya puedes ingresar con tu nueva clave.' });
-        voiceAssistant.speak('Contraseña actualizada correctamente.', false);
-        setRecNewPassword('');
-      }
+      await confirmPasswordRecoveryApi(recCedula.trim(), recCorreo.trim().toLowerCase(), recCodigo.trim(), recNewPassword.trim());
+      setRecMessage({ type: 'ok', text: 'Contraseña actualizada correctamente. Ya puedes ingresar con tu nueva clave.' });
+      voiceAssistant.speak('Contraseña actualizada correctamente.', false);
+      setRecCodigo('');
+      setRecNewPassword('');
+      setRecStep('request');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Los datos no coinciden con ningún usuario registrado.';
-      setRecMessage({ type: 'err', text: msg });
+      setRecMessage({ type: 'err', text: err instanceof Error ? err.message : 'El código es inválido o ya venció.' });
     } finally {
       setRecLoading(false);
     }
@@ -343,7 +360,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   ? 'Accede con tu cédula y contraseña, o regístrate si aún no tienes cuenta.'
                   : authMode === 'register'
                   ? 'Completa los datos básicos para crear tu cuenta.'
-                  : 'Restablece tu clave de acceso usando tu cédula y celular.'}
+                  : 'Restablece tu clave de acceso con un código enviado a tu correo.'}
               </p>
             </div>
 
@@ -569,7 +586,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                         type={showRegPassword ? 'text' : 'password'}
                         value={regPassword}
                         onChange={(e) => setRegPassword(e.target.value)}
-                        placeholder="Mínimo 4 caracteres"
+                        placeholder="Mínimo 8 caracteres y 1 mayúscula"
                         className={`${registerInputClass} pl-3.5 pr-16`}
                         disabled={regLoading}
                       />
@@ -582,6 +599,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                         {showRegPassword ? 'Ocultar' : 'Ver'}
                       </button>
                     </div>
+                    <PasswordStrengthMeter password={regPassword} />
                   </div>
 
                   <button
@@ -603,7 +621,9 @@ export const AuthView: React.FC<AuthViewProps> = ({
                       <span>Olvidó contraseña</span>
                     </h3>
                     <p className="text-[#6B5744] text-xs mt-1 leading-normal">
-                      Verifica tu cédula y celular para asignar una nueva contraseña.
+                      {recStep === 'request'
+                        ? 'Te enviaremos un código temporal de 6 dígitos a tu correo registrado.'
+                        : 'Ingresa el código recibido en tu correo y define tu nueva contraseña.'}
                     </p>
                   </div>
 
@@ -630,52 +650,87 @@ export const AuthView: React.FC<AuthViewProps> = ({
                       onChange={(e) => setRecCedula(e.target.value)}
                       placeholder="Ej: 1098765432"
                       className={`${loginInputClass} px-3.5`}
-                      disabled={recLoading}
+                      disabled={recLoading || recStep === 'confirm'}
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-[#2C1A11] mb-1">
-                      Celular / WhatsApp
+                      Correo electrónico registrado
                     </label>
                     <input
-                      type="text"
-                      value={recCelular}
-                      onChange={(e) => setRecCelular(e.target.value)}
-                      placeholder="Ej: 310 555 4321"
+                      type="email"
+                      value={recCorreo}
+                      onChange={(e) => setRecCorreo(e.target.value)}
+                      placeholder="Ej: productor@correo.com"
                       className={`${loginInputClass} px-3.5`}
-                      disabled={recLoading}
+                      disabled={recLoading || recStep === 'confirm'}
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-[#2C1A11] mb-1">
-                      Nueva contraseña
-                    </label>
-                    <input
-                      type="password"
-                      value={recNewPassword}
-                      onChange={(e) => setRecNewPassword(e.target.value)}
-                      placeholder="Mínimo 4 caracteres"
-                      className={`${loginInputClass} px-3.5`}
-                      disabled={recLoading}
-                    />
-                  </div>
+                  {recStep === 'confirm' && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-bold text-[#2C1A11] mb-1">
+                          Código de verificación (6 dígitos)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={recCodigo}
+                          onChange={(e) => setRecCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          placeholder="Ej: 482910"
+                          className={`${loginInputClass} px-3.5 tracking-widest`}
+                          disabled={recLoading}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-[#2C1A11] mb-1">
+                          Nueva contraseña
+                        </label>
+                        <input
+                          type="password"
+                          value={recNewPassword}
+                          onChange={(e) => setRecNewPassword(e.target.value)}
+                          placeholder="Mínimo 8 caracteres y 1 mayúscula"
+                          className={`${loginInputClass} px-3.5`}
+                          disabled={recLoading}
+                        />
+                        <PasswordStrengthMeter password={recNewPassword} />
+                      </div>
+                    </>
+                  )}
 
                   <div className="flex items-center gap-2.5 pt-1">
                     <button
                       type="button"
-                      onClick={() => setAuthMode('login')}
+                      onClick={() => {
+                        if (recStep === 'confirm') {
+                          setRecStep('request');
+                          setRecCodigo('');
+                          setRecMessage(null);
+                        } else {
+                          setAuthMode('login');
+                        }
+                      }}
                       className="px-4 py-2.5 rounded-xl bg-[#FAF6F0] hover:bg-[#EFE6D8] border border-[#E6DDD0] text-[#2C1A11] font-bold text-xs cursor-pointer transition-colors"
                     >
-                      Volver a Ingresar
+                      {recStep === 'confirm' ? 'Cambiar datos' : 'Volver a Ingresar'}
                     </button>
                     <button
                       type="submit"
                       disabled={recLoading}
                       className="flex-1 py-2.5 px-4 rounded-xl bg-[#5B8E76] hover:bg-[#4B7B65] disabled:opacity-60 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
                     >
-                      <span>{recLoading ? 'Verificando...' : 'Restablecer contraseña'}</span>
+                      <span>
+                        {recLoading
+                          ? 'Procesando...'
+                          : recStep === 'request'
+                            ? 'Enviar código al correo'
+                            : 'Restablecer contraseña'}
+                      </span>
                       {!recLoading && <ArrowRight className="w-4 h-4" />}
                     </button>
                   </div>

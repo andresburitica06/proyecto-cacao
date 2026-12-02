@@ -14,8 +14,11 @@ import type {
   TipoProductoCacao
 } from '../types';
 
-/** URL base del backend obtenida desde las variables de entorno de Vite (sin barra final). */
-export const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+/** URL base del backend; usa el proxy `/api` automáticamente si se accede desde otra IP en red local. */
+const rawApiUrl = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+const isLocalhostApi = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(rawApiUrl);
+const isRemoteBrowser = typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname);
+export const apiBaseUrl = isLocalhostApi && isRemoteBrowser ? '/api' : rawApiUrl;
 
 /** Indica si el entorno cuenta con una URL de backend configurada. */
 export const backendConfigured = Boolean(apiBaseUrl);
@@ -257,18 +260,27 @@ export async function registerWithApi(input: {
   });
 }
 
-/**
- * Restablece la contraseña de un usuario verificando cédula y celular.
- * No funciona para cuentas de administrador.
- */
-export async function recoverPasswordApi(
+/** Solicita un código OTP de 6 dígitos al correo registrado para recuperar contraseña. */
+export async function requestPasswordRecoveryApi(
   cedula: string,
-  celular: string,
+  correo: string
+): Promise<{ ok: boolean; message: string }> {
+  return requestJson<{ ok: boolean; message: string }>('/auth/recover/request', {
+    method: 'POST',
+    body: JSON.stringify({ cedula, correo })
+  });
+}
+
+/** Confirma el código OTP recibido por correo y asigna la nueva contraseña. */
+export async function confirmPasswordRecoveryApi(
+  cedula: string,
+  correo: string,
+  codigo: string,
   nuevaPassword: string
 ): Promise<{ ok: boolean; message: string }> {
-  return requestJson<{ ok: boolean; message: string }>('/auth/recover', {
+  return requestJson<{ ok: boolean; message: string }>('/auth/recover/confirm', {
     method: 'POST',
-    body: JSON.stringify({ cedula, celular, nuevaPassword })
+    body: JSON.stringify({ cedula, correo, codigo, nuevaPassword })
   });
 }
 

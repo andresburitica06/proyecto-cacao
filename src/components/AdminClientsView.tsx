@@ -19,6 +19,7 @@ import {
   Building2
 } from 'lucide-react';
 import { Usuario, Finca, ProductoInventario, Recoleccion, MovimientoCaja } from '../types';
+import { evaluatePasswordStrength, WEAK_PASSWORD_MESSAGE } from '../utils/passwordStrength';
 
 // Propiedades con los datos globales del sistema y el callback para restablecer contraseñas
 interface AdminClientsViewProps {
@@ -235,8 +236,13 @@ export const AdminClientsView: React.FC<AdminClientsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const password = window.prompt(`Nueva contrasena para ${user.nombreCompleto}:`, '1234');
-                    if (password && password.length >= 4) onResetPassword(user.id, password);
+                    const password = window.prompt(`Nueva contraseña para ${user.nombreCompleto} (mínimo 8 caracteres y 1 mayúscula):`, '');
+                    if (!password) return;
+                    if (!evaluatePasswordStrength(password.trim()).isAcceptable) {
+                      window.alert(WEAK_PASSWORD_MESSAGE);
+                      return;
+                    }
+                    onResetPassword(user.id, password.trim());
                   }}
                   className="w-full py-2 rounded-xl bg-sky-800 hover:bg-sky-700 text-white text-xs font-black flex items-center justify-center gap-2"
                 >

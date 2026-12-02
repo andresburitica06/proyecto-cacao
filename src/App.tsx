@@ -23,7 +23,7 @@ import {
   createVenta, createZona, fetchAdminClients, fetchFincas,
   fetchCalendarioAlertas, fetchInventario, fetchMovimientosCaja, fetchRecolecciones, fetchVentas, fetchZonas,
   fetchClientesCompradores, resetUserPassword, updateFinca, updateInventario,
-  updateRecoleccion, recoverPasswordApi
+  updateRecoleccion
 } from './services/api';
 import type { ApiUserProfile } from './services/api';
 
@@ -925,14 +925,6 @@ export default function App() {
             onLogout={handleLogout}
             screenTitle={screenTitles.auth.title}
             screenTextToRead={screenTitles.auth.speech}
-            onRecoverPassword={async (cedula, celular, nuevaPassword) => {
-              try {
-                await recoverPasswordApi(cedula, celular, nuevaPassword);
-                return true;
-              } catch {
-                return false;
-              }
-            }}
           />
         </main>
 
