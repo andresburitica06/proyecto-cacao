@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { Accessibility, ArrowLeft, ArrowRight, Info, Shield, X } from 'lucide-react';
 import { ActiveTab, Navbar } from './components/Navbar';
 import { VoiceAssistantBar } from './components/VoiceAssistantBar';
 import { AuthView } from './components/AuthView';
@@ -139,6 +139,7 @@ export default function App() {
   const [calendarAlertsError, setCalendarAlertsError] = useState('');
   const [calendarRefreshKey, setCalendarRefreshKey] = useState(0);
   const [tomorrowNoticeDismissed, setTomorrowNoticeDismissed] = useState(false);
+  const [footerModal, setFooterModal] = useState<'ayuda' | 'seguridad' | 'accesibilidad' | null>(null);
 
   // Estados principales del dominio cacaotero sincronizados con el backend
   const [fincas, setFincas] = useState<Finca[]>(() => {
@@ -836,13 +837,6 @@ export default function App() {
     }
   };
 
-  // Restablecer Datos Iniciales de Demostración
-  const handleResetData = () => {
-    if (window.confirm('¿Deseas restablecer los datos iniciales de ejemplo de las fincas y caja?')) {
-      window.location.reload();
-    }
-  };
-
   // Cada productor trabaja únicamente con su finca. El administrador conserva la vista global.
   const isAdmin = currentUser?.rol === 'admin';
   const fincaIdActual = currentUser?.fincaId;
@@ -1212,34 +1206,124 @@ export default function App() {
         </div>
       </main>
 
-      {/* 4. Footer Rústico Campesino */}
-      <footer className="bg-stone-950 text-amber-100 border-t-8 border-amber-800 py-8 px-4 mt-auto">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
-          
-          <div>
-            <div className="flex items-center justify-center md:justify-start gap-2 text-lg font-black font-serif text-amber-200">
-              <span>🍫</span>
-              <span>Sistema de Gestión de Cacao - ADSO</span>
-            </div>
-            <p className="text-xs text-stone-400 mt-1 max-w-md">
-              Diseñado con enfoque rural Campesino-Friendly y Lector de Voz integrado para pequeños y medianos cacaoteros.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center gap-3">
-            <button
-              onClick={handleResetData}
-              className="px-3.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 text-xs font-bold transition-colors cursor-pointer"
+      {/* 4. Pie de página compacto con los colores de la interfaz */}
+      <footer className="bg-[#2C1A11] text-[#FAF6F0] border-t-2 border-[#B84A00] py-3.5 px-4 sm:px-6 lg:pr-24 mt-auto shadow-[0_-4px_16px_rgba(28,13,2,0.18)]">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-xs sm:text-[13px]">
+          <div className="flex items-center gap-3.5 text-center md:text-left">
+            <svg
+              viewBox="0 0 48 48"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-8 h-8 text-amber-400 shrink-0"
+              aria-hidden="true"
             >
-              🔄 Cargar Datos de Ejemplo Iniciales
-            </button>
-            <span className="text-xs text-stone-500 font-semibold">
-              ADSO Cacao © 2026 - Colombia
+              <path d="M20 7c-6.5 3.6-11 10.6-11 18.4 0 6.8 4.4 12.6 11 15.6 6.6-3 11-8.8 11-15.6C31 17.6 26.5 10.6 20 7Z" />
+              <path d="M20 7v34" />
+              <path d="M20 9.5c-3.5 4.4-5.5 10-5.5 16 0 5.6 2 10.9 5.5 15" />
+              <path d="M20 9.5c3.5 4.4 5.5 10 5.5 16 0 5.6-2 10.9-5.5 15" />
+              <path d="M28.5 15.5c5 2.5 8.5 7.4 8.5 13 0 4.6-2.7 8.8-7 11.2" />
+              <path d="M31.5 17.5c1.8 3.2 2.7 7 2.4 11-0.2 3.3-1.2 6.3-2.9 8.8" />
+              <path d="M20 4v3" />
+              <path d="M20 6c2.5-2.5 6-3 9-1.5-1.5 2.8-4.8 4.2-8.2 3.4" />
+            </svg>
+            <span className="hidden md:inline-block h-5 w-px bg-[#FAF6F0]/20 shrink-0" aria-hidden="true" />
+            <span className="text-[#FAF6F0]/95 font-medium">
+              Sistema de Gestión de Cacao ADSO © 2026 - Diseñado para Pequeños y Medianos Cacaoteros
             </span>
           </div>
 
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[#E6D6C3]">
+            <span className="hidden md:inline-block h-5 w-px bg-[#FAF6F0]/20 shrink-0" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => setFooterModal('ayuda')}
+              className="inline-flex items-center gap-2 hover:text-amber-300 transition-colors cursor-pointer"
+            >
+              <span className="w-7 h-7 rounded-full bg-[#1C0D02]/75 border border-[#5C3A24]/50 flex items-center justify-center shrink-0">
+                <Info className="w-3.5 h-3.5 text-[#FAF6F0]" />
+              </span>
+              <span className="font-medium">Ayuda</span>
+            </button>
+
+            <span className="h-5 w-px bg-[#FAF6F0]/20 shrink-0" aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={() => setFooterModal('seguridad')}
+              className="inline-flex items-center gap-2 hover:text-amber-300 transition-colors cursor-pointer"
+            >
+              <span className="w-7 h-7 rounded-full bg-[#1C0D02]/75 border border-[#5C3A24]/50 flex items-center justify-center shrink-0">
+                <Shield className="w-3.5 h-3.5 text-[#FAF6F0]" />
+              </span>
+              <span className="font-medium">Seguridad</span>
+            </button>
+
+            <span className="h-5 w-px bg-[#FAF6F0]/20 shrink-0" aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={() => setFooterModal('accesibilidad')}
+              className="inline-flex items-center gap-2 hover:text-amber-300 transition-colors cursor-pointer"
+            >
+              <span className="w-7 h-7 rounded-full bg-[#1C0D02]/75 border border-[#5C3A24]/50 flex items-center justify-center shrink-0">
+                <Accessibility className="w-3.5 h-3.5 text-[#FAF6F0]" />
+              </span>
+              <span className="font-medium">Accesibilidad</span>
+            </button>
+          </div>
         </div>
       </footer>
+
+      {footerModal && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4 animate-fadeIn"
+          onClick={() => setFooterModal(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-md rounded-2xl border border-[#E6DDD0] bg-[#FAF6F0] p-6 text-[#2C1A11] shadow-2xl animate-scaleUp"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <h3 className="font-serif text-xl font-bold text-[#1C0D02]">
+                {footerModal === 'ayuda'
+                  ? 'Ayuda del sistema'
+                  : footerModal === 'seguridad'
+                  ? 'Seguridad de tus datos'
+                  : 'Accesibilidad y ayuda por voz'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setFooterModal(null)}
+                aria-label="Cerrar ventana"
+                className="rounded-lg p-1.5 text-[#5C4A38] hover:bg-[#EFE6D8] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-[#5C4A38] leading-relaxed">
+              {footerModal === 'ayuda'
+                ? 'Usa las pestañas superiores para gestionar tus fincas, registrar cosechas, revisar el historial y llevar el control de ventas y caja. También puedes consultarle al Asistente de Cacao en el botón verde de la esquina inferior derecha.'
+                : footerModal === 'seguridad'
+                ? 'Tu sesión está protegida con acceso cifrado y solo tú puedes ver la información de tus fincas, cosechas, inventario y caja. Recuerda cerrar sesión si usas un equipo compartido.'
+                : 'En la barra superior tienes el botón amarillo "Escuchar Pantalla" para oír en voz alta las instrucciones de cada módulo, ajustar la velocidad de voz o silenciar el audio cuando lo necesites.'}
+            </p>
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setFooterModal(null)}
+                className="px-4 py-2 rounded-xl bg-[#005F3C] hover:bg-[#007A4D] text-white text-xs font-bold cursor-pointer transition-colors"
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <AsistenteCacaoChat
         token={authToken}

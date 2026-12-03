@@ -36,7 +36,105 @@ export async function ensurePasswordRecoveryTable(pool: mysql.Pool): Promise<voi
     ) ENGINE=InnoDB
   `);
 }
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
+function buildRecoveryEmailHtml(name: string, code: string): string {
+  const safeName = escapeHtml(name);
+  const safeCode = escapeHtml(code);
+
+  return `<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Código de recuperación - AppCacao</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#FBF7F0;font-family:Arial,Helvetica,sans-serif;color:#24150B;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FBF7F0;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background-color:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #EAE0D2;">
+            
+            <!-- Encabezado café chocolate -->
+            <tr>
+              <td style="background-color:#2D1A0E;padding:28px 32px;text-align:center;">
+                <div style="display:inline-block;padding:5px 14px;border-radius:999px;background-color:#253B1E;border:1px solid #8FA876;color:#FFFFFF;font-size:11px;font-weight:bold;letter-spacing:0.6px;margin-bottom:12px;">
+                  ACCESO SEGURO
+                </div>
+                <h1 style="margin:0;font-family:Georgia,serif;font-size:24px;line-height:1.2;color:#F0C987;">
+                  Sistema de Gestión de Cacao
+                </h1>
+                <p style="margin:6px 0 0;font-size:13px;color:#E8DAC8;">
+                  ADSO · Recuperación de contraseña
+                </p>
+              </td>
+            </tr>
+
+            <!-- Cuerpo principal -->
+            <tr>
+              <td style="padding:32px;">
+                <p style="margin:0 0 12px;font-size:16px;font-weight:bold;color:#24150B;">
+                  Hola, ${safeName}:
+                </p>
+                <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#574536;">
+                  Recibimos una solicitud para restablecer la contraseña de tu cuenta en <strong>AppCacao</strong>. Usa el siguiente código de verificación en la pantalla de recuperación:
+                </p>
+
+                <!-- Caja del código de 6 dígitos -->
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
+                  <tr>
+                    <td align="center" style="background-color:#F4ECE1;border:1px solid #E5D8C8;border-radius:12px;padding:20px;">
+                      <span style="display:block;font-size:11px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase;color:#7D6B5A;margin-bottom:8px;">
+                        Tu código de verificación
+                      </span>
+                      <span style="display:inline-block;font-family:'Courier New',Courier,monospace;font-size:34px;font-weight:bold;letter-spacing:10px;color:#253B1E;padding-left:10px;">
+                        ${safeCode}
+                      </span>
+                    </td>
+                  </tr>
+                </table>
+
+                <!-- Aviso de tiempo y seguridad -->
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FFF8F2;border-left:4px solid #C46334;border-radius:8px;margin-bottom:20px;">
+                  <tr>
+                    <td style="padding:14px 16px;font-size:13px;line-height:1.5;color:#574536;">
+                      <strong>Importante:</strong> este código vence en <strong>${OTP_TTL_MINUTES} minutos</strong> y es de uso personal. Nunca lo compartas con nadie.
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin:0;font-size:13px;line-height:1.5;color:#7D6B5A;">
+                  Si tú no solicitaste cambiar tu contraseña, puedes ignorar este correo con tranquilidad; tu cuenta seguirá protegida.
+                </p>
+              </td>
+            </tr>
+
+            <!-- Pie de página -->
+            <tr>
+              <td style="background-color:#2D1A0E;padding:18px 24px;text-align:center;">
+                <p style="margin:0;font-size:11px;color:#E8DAC8;">
+                  Sistema de Gestión de Cacao ADSO © 2026 · Diseñado para Pequeños y Medianos Cacaoteros
+                </p>
+                <p style="margin:6px 0 0;font-size:11px;color:#B9A590;">
+                  Este es un mensaje automático, por favor no respondas a este correo.
+                </p>
+              </td>
+            </tr>
+
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
 async function sendRecoveryEmail(to: string, code: string, name: string): Promise<void> {
   const host = process.env.SMTP_HOST?.trim();
   const user = process.env.SMTP_USER?.trim();
@@ -64,11 +162,12 @@ async function sendRecoveryEmail(to: string, code: string, name: string): Promis
     auth: { user, pass }
   });
 
-  await transporter.sendMail({
+await transporter.sendMail({
     from: process.env.SMTP_FROM?.trim() || user,
     to,
     subject: 'AppCacao - Código de recuperación de contraseña',
-    text: `Hola ${name},\n\nTu código de verificación es: ${code}\nVence en ${OTP_TTL_MINUTES} minutos.\n\nSi no solicitaste este cambio, ignora este mensaje.`
+    text: `Hola ${name},\n\nTu código de verificación es: ${code}\nVence en ${OTP_TTL_MINUTES} minutos.\n\nSi no solicitaste este cambio, ignora este mensaje.`,
+    html: buildRecoveryEmailHtml(name, code)
   });
 }
 
