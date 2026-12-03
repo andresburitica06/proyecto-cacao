@@ -4,7 +4,7 @@
  * cambiar la velocidad de voz, silenciar el audio y desplegar instrucciones de uso.
  */
 import React, { useState, useEffect } from 'react';
-import { Volume2, VolumeX, Play, Square, FastForward, Info, Check, AudioLines } from 'lucide-react';
+import { Volume2, VolumeX, Square, FastForward, Info, Gauge, Pause } from 'lucide-react';
 import { voiceAssistant } from '../services/voiceAssistant';
 
 // Propiedades que indican el título y el texto descriptivo de la pantalla activa
@@ -62,74 +62,75 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
 
   if (variant === 'inline-light') {
     return (
-      <div className="relative flex flex-col items-end gap-2">
-        <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="relative flex flex-col items-center gap-2">
+        <div className="inline-flex flex-wrap items-center justify-center gap-1 rounded-full border border-[#EADBC8] bg-[#F7ECE0]/95 px-2 py-1.5 shadow-[0_2px_12px_-4px_rgba(44,26,17,0.12)]">
           <button
             type="button"
             onClick={handlePlayScreen}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-2xs ${
+            className={`px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               isSpeaking
-                ? 'bg-[#F3D7C4] text-[#8E3600] border-[#D3845E] ring-2 ring-[#D3845E]/30'
-                : 'bg-[#FBF1EA] hover:bg-[#F7E5D8] text-[#A34818] border-[#E8B89A]'
+                ? 'bg-[#EED7C3] text-[#7D320E] ring-1 ring-[#C66535]/35'
+                : 'bg-[#FBF4EC] hover:bg-white text-[#2A1B10]'
             }`}
           >
-            <Volume2 className="w-3.5 h-3.5 shrink-0" />
-            <span>Escuchar Pantalla</span>
+            <Volume2 className="w-3.5 h-3.5 text-[#2A1B10] shrink-0" />
+            <span>Escuchar pantalla</span>
           </button>
 
           <button
             type="button"
             onClick={handleChangeSpeed}
             title="Cambiar velocidad de lectura"
-            className="px-3.5 py-1.5 rounded-full bg-[#F4EFE6] hover:bg-[#EAE1D3] text-[#3E2D23] border border-[#DDD3C5] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="px-3 py-1 rounded-full bg-transparent hover:bg-[#FBF4EC] text-[#2A1B10] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <AudioLines className="w-3.5 h-3.5 text-[#5C4A38] shrink-0" />
-            <span>{speed < 1.0 ? 'Voz Lenta' : 'Voz Normal'}</span>
+            <Gauge className="w-3.5 h-3.5 text-[#3B291B] shrink-0" />
+            <span>{speed < 1.0 ? 'Voz lenta' : 'Voz normal'}</span>
           </button>
 
-          {isSpeaking && (
-            <button
-              type="button"
-              onClick={handleStop}
-              title="Detener voz"
-              className="px-3 py-1.5 rounded-full bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Square className="w-3 h-3 fill-current" />
-              <span>Pausar Voz</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleStop}
+            title={isSpeaking ? 'Pausar lectura de voz' : 'Detener voz'}
+            className={`px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              isSpeaking
+                ? 'bg-[#C46334] text-white hover:bg-[#A95127]'
+                : 'bg-transparent hover:bg-[#FBF4EC] text-[#2A1B10]'
+            }`}
+          >
+            <Pause className="w-3.5 h-3.5 shrink-0 fill-current" />
+            <span>Pausar voz</span>
+          </button>
 
           <button
             type="button"
             onClick={handleToggleMute}
             title={isMuted ? 'Activar sonido del asistente' : 'Silenciar sonido del asistente'}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-              isMuted
-                ? 'bg-rose-700 hover:bg-rose-600 text-white border-rose-600'
-                : 'bg-[#82AD91] hover:bg-[#709C80] text-white border-[#729D81]'
-            }`}
+            aria-label={isMuted ? 'Sonido silenciado, activar' : 'Sonido activo, silenciar'}
+            className="relative px-2 py-1 rounded-full hover:bg-[#FBF4EC] text-[#2A1B10] flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
             {isMuted ? (
-              <>
-                <VolumeX className="w-3.5 h-3.5 shrink-0" />
-                <span>Silenciado</span>
-              </>
+              <VolumeX className="w-4 h-4 text-rose-700" />
             ) : (
-              <>
-                <Check className="w-3.5 h-3.5 shrink-0" />
-                <span>Sonido Activo</span>
-              </>
+              <Volume2 className="w-4 h-4 text-[#2A1B10]" />
             )}
+            <span
+              className={`absolute bottom-0.5 right-1 w-1.5 h-1.5 rounded-full ${
+                isMuted ? 'bg-rose-600' : 'bg-[#5BA45D]'
+              }`}
+              aria-hidden="true"
+            />
           </button>
+
+          <span className="h-4 w-px bg-[#D8C5B0] mx-0.5 shrink-0" aria-hidden="true" />
 
           <button
             type="button"
             onClick={() => setIsExpanded(!isExpanded)}
             title="Instrucciones del sistema"
             aria-label="Instrucciones de ayuda por voz"
-            className="w-7 h-7 rounded-full border border-[#DDD3C5] bg-[#FAF6F0] hover:bg-[#EFE7DA] text-[#3E2D23] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            className="w-7 h-7 rounded-full hover:bg-[#FBF4EC] text-[#2A1B10] flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
-            <Info className="w-3.5 h-3.5" />
+            <Info className="w-4 h-4" />
           </button>
         </div>
 
@@ -138,13 +139,13 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
             <div className="space-y-1">
               <p className="font-bold text-[#1C0D02]">¿Cómo funciona la ayuda de voz?</p>
               <p className="text-[#5C4A38] leading-relaxed">
-                Presiona <strong>Escuchar Pantalla</strong> para oír en voz alta las instrucciones y los campos disponibles en esta vista.
+                Presiona <strong>Escuchar pantalla</strong> para oír en voz alta las instrucciones y los campos disponibles en esta vista.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setIsExpanded(false)}
-              className="px-2.5 py-1 rounded-lg bg-[#B84A00] hover:bg-[#D95B00] text-white font-bold text-[11px] cursor-pointer shrink-0"
+              className="px-2.5 py-1 rounded-lg bg-[#253B1E] hover:bg-[#1C2F16] text-white font-bold text-[11px] cursor-pointer shrink-0"
             >
               Cerrar
             </button>
