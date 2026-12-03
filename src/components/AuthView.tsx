@@ -4,23 +4,25 @@
  */
 import React, { useState } from 'react';
 import {
+  Accessibility,
   ArrowRight,
   BookOpen,
   CheckCircle2,
   Eye,
   EyeOff,
+  Info,
   KeyRound,
   Leaf,
   Lock,
   LogIn,
   Phone,
-  ShieldCheck,
+  Shield,
   User,
   UserCheck,
   UserPlus,
-  Volume2,
+  X,
 } from 'lucide-react';
-import cacaoHeroImg from '../assets/images/cacao_plantation_hero_1795534812719.jpg';
+import cacaoHeroImg from '../assets/images/cacao_plantation_hero_hd.jpg';
 import { voiceAssistant } from '../services/voiceAssistant';
 import { Usuario } from '../types';
 import {
@@ -52,27 +54,36 @@ const CacaoPodOutlineIcon: React.FC<{ className?: string }> = ({ className = 'w-
   </svg>
 );
 
-const BotanicalSketchCorner: React.FC<{ className?: string }> = ({ className = '' }) => (
+const BotanicalBranchCorner: React.FC<{ className?: string }> = ({ className = '' }) => (
   <svg
-    viewBox="0 0 280 280"
+    viewBox="0 0 260 260"
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.25"
+    strokeWidth="1.2"
     strokeLinecap="round"
     strokeLinejoin="round"
     className={className}
     aria-hidden="true"
   >
-    <path d="M20 250C65 190 120 135 210 65" />
-    <path d="M90 175C62 152 44 115 58 76c34 10 64 38 66 76" />
-    <path d="M58 76c16 32 30 62 32 99" />
-    <path d="M148 116C136 82 146 42 182 18c26 24 34 62 16 94" />
-    <path d="M182 18c-8 32-18 62-34 98" />
-    <path d="M174 122c-22 10-38 34-38 62 0 24 14 46 38 56 24-10 38-32 38-56 0-28-16-52-38-62Z" />
-    <path d="M174 122v118" />
-    <path d="M174 126c-12 14-18 34-18 56 0 20 6 40 18 54" />
-    <path d="M174 126c12 14 18 34 18 56 0 20-6 40-18 54" />
-    <path d="M124 218c28 18 64 16 98-6" />
+    {/* Rama principal */}
+    <path d="M12 248C58 184 114 118 206 32" />
+    {/* Hoja 1 */}
+    <path d="M62 184C32 166 18 134 26 102c30 8 54 32 56 66" />
+    <path d="M26 102c14 28 28 54 36 82" />
+    <path d="M40 132c10-2 20-1 28 4" />
+    <path d="M49 152c10-2 19-1 27 4" />
+    {/* Hoja 2 */}
+    <path d="M108 130C88 100 84 62 104 30c28 18 42 52 28 86" />
+    <path d="M104 30c4 34 6 66 4 100" />
+    <path d="M104 62c11 4 20 11 26 20" />
+    <path d="M105 84c10 4 18 10 24 18" />
+    {/* Hoja 3 */}
+    <path d="M138 100C162 86 196 86 226 106c-18 26-50 38-82 24" />
+    <path d="M226 106c-30 2-60 2-88-6" />
+    <path d="M192 104c-8 7-18 12-28 15" />
+    {/* Hoja 4 inferior */}
+    <path d="M90 156c28-10 62-4 88 16-22 22-56 30-86 12" />
+    <path d="M178 172c-28-4-56-8-88-16" />
   </svg>
 );
 
@@ -92,6 +103,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   screenTextToRead = 'Ingresa con tu cédula y contraseña, regístrate o recupera tu clave.',
 }) => {
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
+  const [footerModal, setFooterModal] = useState<'ayuda' | 'seguridad' | 'accesibilidad' | null>(null);
 
   // --- Login ---
   const [loginCedula, setLoginCedula] = useState('');
@@ -249,499 +261,617 @@ export const AuthView: React.FC<AuthViewProps> = ({
   };
 
   const loginInputClass =
-    'w-full py-2.5 rounded-xl border border-[#E5DACB] bg-[#F4ECE1] focus:bg-white focus:border-[#B84A00] focus:ring-2 focus:ring-[#B84A00]/15 focus:outline-none text-sm font-medium text-[#2C1A11] placeholder:text-[#8E7C6B] transition-colors';
+    'w-full py-2.5 rounded-xl border border-[#E5D8C8] bg-[#F4ECE1] focus:bg-white focus:border-[#C46334] focus:ring-2 focus:ring-[#C46334]/15 focus:outline-none text-sm font-medium text-[#24150B] placeholder:text-[#8E7C6B] transition-colors';
 
   const registerInputClass =
-    'w-full py-2.5 rounded-xl border border-[#DED3C3] bg-[#FDFBF7] focus:bg-white focus:border-[#B84A00] focus:ring-2 focus:ring-[#B84A00]/15 focus:outline-none text-sm font-medium text-[#2C1A11] placeholder:text-[#8E7C6B] transition-colors';
+    'w-full py-2.5 rounded-xl border border-[#E5D8C8] bg-[#F4ECE1] focus:bg-white focus:border-[#C46334] focus:ring-2 focus:ring-[#C46334]/15 focus:outline-none text-sm font-medium text-[#24150B] placeholder:text-[#8E7C6B] transition-colors';
+
+  const footerModalContent = footerModal === 'ayuda'
+    ? {
+        title: 'Ayuda de acceso',
+        body: 'Ingresa con tu número de cédula y tu contraseña. Si aún no tienes cuenta, selecciona la pestaña "Crear cuenta" y completa tus datos básicos. Si olvidaste tu contraseña, usa "¿Olvidó su contraseña?" para recibir un código de recuperación en tu correo.',
+      }
+    : footerModal === 'seguridad'
+    ? {
+        title: 'Seguridad de tu cuenta',
+        body: 'Tus contraseñas se almacenan cifradas y tu sesión está protegida con tokens de acceso. Cada productor únicamente visualiza las fincas, cosechas, inventario y ventas que le pertenecen.',
+      }
+    : footerModal === 'accesibilidad'
+    ? {
+        title: 'Accesibilidad y guía por voz',
+        body: 'En la parte superior derecha tienes los controles de lectura en voz alta: puedes escuchar la pantalla, cambiar entre voz lenta o normal, pausar la lectura o silenciar el sonido en cualquier momento.',
+      }
+    : null;
 
   return (
-    <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-0 animate-fadeIn">
-      {/* Columna Izquierda: Fotografía de plantación de cacao + bloques glass oscuros */}
-      <section className="relative min-h-[400px] lg:min-h-full overflow-hidden bg-gradient-to-br from-[#102619] via-[#26180F] to-[#1C0D02] flex flex-col justify-between p-6 sm:p-10 xl:p-14">
-        <img
-          src={cacaoHeroImg}
-          alt="Mazorcas de cacao maduras en plantación tropical"
-          className="absolute inset-0 w-full h-full object-cover object-center"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-[#0E261A]/50 via-black/15 to-[#160D07]/65"
-        />
-
-        {/* Tarjeta superior glassmorphic con marca ADSO Cacao */}
-        <div className="relative z-10 max-w-xl rounded-2xl bg-gradient-to-br from-[#0F2A1D]/82 via-[#2A1D13]/75 to-[#1C120B]/70 backdrop-blur-md border border-amber-200/20 px-6 py-6 sm:px-8 sm:py-7 shadow-2xl">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/25 bg-black/25 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-100/95">
-            <ShieldCheck className="w-3.5 h-3.5 text-amber-200 shrink-0" />
-            <span>ACCESO SEGURO</span>
-          </div>
-
-          <h1 className="mt-4 font-serif text-3xl sm:text-4xl xl:text-[2.65rem] leading-[1.12] tracking-tight text-balance">
-            <span className="block font-semibold text-[#E5C185]">Sistema de Gestión</span>
-            <span className="inline-flex items-center gap-2.5 font-bold text-white mt-0.5">
-              <span>de Cacao - ADSO</span>
-              <CacaoPodOutlineIcon className="w-7 h-7 sm:w-8 sm:h-8 text-[#D7B377] shrink-0" />
-            </span>
-          </h1>
-        </div>
-
-        {/* Tarjeta inferior glassmorphic "Cómo usarlo" */}
-        <div className="relative z-10 mt-8 rounded-2xl bg-[#1A110B]/82 backdrop-blur-md border border-amber-200/20 p-5 sm:p-6 shadow-2xl">
-          <div className="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-white/10">
-            <BookOpen className="w-4 h-4 text-amber-100/90 shrink-0" />
-            <h3 className="text-sm sm:text-base font-bold text-white">Cómo usarlo</h3>
-            <span className="text-xs text-amber-100/75">Guía rápida de acceso.</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-xs text-amber-50/90 leading-relaxed">
-            <div className="flex items-start gap-3">
-              <span className="w-8 h-8 rounded-lg bg-[#E4EDE7] text-[#2A5C43] flex items-center justify-center shrink-0 mt-0.5">
-                <CheckCircle2 className="w-4 h-4" />
-              </span>
-              <span>Ingresa si ya tienes cuenta, regístrate o recupera tu clave.</span>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <span className="w-8 h-8 rounded-lg bg-[#E4EDE7] text-[#2A5C43] flex items-center justify-center shrink-0 mt-0.5">
-                <Leaf className="w-4 h-4" />
-              </span>
-              <span>Trazabilidad completa: Cosecha, Cacao Sano, Merma y Ventas.</span>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <span className="w-8 h-8 rounded-lg bg-[#E4EDE7] text-[#2A5C43] flex items-center justify-center shrink-0 mt-0.5">
-                <Phone className="w-4 h-4" />
-              </span>
-              <span>Usa un celular activo para recuperar contraseña y recibir alertas.</span>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <span className="w-8 h-8 rounded-lg bg-[#FBECE0] text-[#B84A00] flex items-center justify-center shrink-0 mt-0.5">
-                <Volume2 className="w-4 h-4" />
-              </span>
-              <span>
-                <strong className="text-white font-semibold">Ayuda por voz:</strong> usa Escuchar
-                Pantalla arriba si prefieres oír las instrucciones en voz alta.
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Columna Derecha: Fondo crema cálido con arte botánico + controles de voz + formulario */}
-      <section className="relative bg-[#FAF6F0] flex flex-col justify-between px-5 py-5 sm:px-10 sm:py-6 overflow-hidden">
-        <BotanicalSketchCorner className="pointer-events-none select-none absolute -top-6 -left-6 w-56 h-56 text-[#C7B8A3]/45" />
-        <BotanicalSketchCorner className="pointer-events-none select-none absolute -bottom-8 -right-6 w-60 h-60 text-[#C7B8A3]/45 rotate-180" />
-
-        {/* Controles superiores derechos: Asistente de Voz + Acceso Rural Campesino */}
-        <div className="relative z-20 flex flex-col items-end gap-2">
-          <VoiceAssistantBar
-            variant="inline-light"
-            currentScreenTitle={screenTitle}
-            screenTextToRead={screenTextToRead}
+    <div className="flex-1 flex flex-col min-h-screen animate-fadeIn">
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-0">
+        {/* Columna Izquierda: Fotografía de plantación de cacao + bloques oscuros translúcidos */}
+        <section className="relative min-h-[430px] lg:min-h-full overflow-hidden bg-gradient-to-br from-[#122616] via-[#26180F] to-[#1A0E06] flex flex-col justify-between p-6 sm:p-9 xl:p-11">
+          <img
+            src={cacaoHeroImg}
+            alt="Mazorcas de cacao maduras en plantación tropical"
+            fetchPriority="high"
+            decoding="async"
+            className="absolute inset-0 w-full h-full object-cover object-center contrast-[1.03] saturate-[1.05]"
           />
-          <span className="inline-flex items-center rounded-full border border-[#DDD3C5] bg-[#F6F0E6]/90 px-3.5 py-1 text-[11px] font-medium text-[#5C4A38]">
-            Acceso Rural Campesino
-          </span>
-        </div>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-[#0E1E11]/35 via-transparent to-[#180E07]/50"
+          />
 
-        {/* Contenedor central de autenticación */}
-        <div className="relative z-10 flex-1 flex items-center justify-center py-6">
-          <div className="w-full max-w-[440px]">
-            <div className="mb-5">
-              <h2 className="font-serif text-3xl sm:text-[2.35rem] font-bold text-[#1C0D02] leading-tight tracking-tight">
-                {authMode === 'login'
-                  ? 'Ingresar al sistema'
-                  : authMode === 'register'
-                  ? 'Crear cuenta'
-                  : 'Recuperar contraseña'}
-              </h2>
-              <p className="text-xs sm:text-sm text-[#5C4A38] mt-1.5">
-                {authMode === 'login'
-                  ? 'Accede con tu cédula y contraseña, o regístrate si aún no tienes cuenta.'
-                  : authMode === 'register'
-                  ? 'Completa los datos básicos para crear tu cuenta.'
-                  : 'Restablece tu clave de acceso con un código enviado a tu correo.'}
+          {/* Bloque superior izquierdo: píldora verde flotante + tarjeta de título */}
+          <div className="relative z-10 flex flex-col items-start gap-2.5 max-w-[460px]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#8FA876]/60 bg-[#223C1E]/85 backdrop-blur-md px-4 py-1.5 text-xs sm:text-[13px] font-medium text-white shadow-lg">
+              <Lock className="w-3.5 h-3.5 text-[#E5F0DC] shrink-0" />
+              <span>Acceso seguro</span>
+            </div>
+
+            <div className="w-full rounded-2xl bg-[#2B1B0E]/78 backdrop-blur-sm border border-[#E5C185]/18 px-6 py-5 sm:px-7 sm:py-6 shadow-2xl">
+              <h1 className="font-serif text-[2rem] sm:text-[2.4rem] xl:text-[2.65rem] leading-[1.1] tracking-tight">
+                <span className="block font-bold text-[#F0C987]">Sistema de Gestión</span>
+                <span className="inline-flex items-center gap-2.5 font-bold text-white mt-0.5">
+                  <span>de Cacao – ADSO</span>
+                  <CacaoPodOutlineIcon className="w-8 h-8 sm:w-9 sm:h-9 text-[#E2BC7D] shrink-0" />
+                </span>
+              </h1>
+
+              <div className="w-16 h-[2.5px] rounded-full bg-[#E3AE67] my-4" aria-hidden="true" />
+
+              <p className="text-sm sm:text-[15px] text-white/95 leading-snug font-normal max-w-sm">
+                Gestiona, controla y da seguimiento
+                <br className="hidden sm:inline" /> a tus cultivos de cacao.
               </p>
             </div>
+          </div>
 
-            {/* Pestañas Ingresar / Registrarme */}
-            <div className="grid grid-cols-2 gap-3 mb-4">
-              <button
-                type="button"
-                onClick={() => setAuthMode('login')}
-                className={`py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer border whitespace-nowrap ${
-                  authMode === 'login'
-                    ? 'bg-[#D3845E] hover:bg-[#C3744F] text-white border-[#D3845E] shadow-xs'
-                    : 'bg-white text-[#3E2D23] border-[#E2D8CA] hover:bg-[#FDFBF7]'
-                }`}
-              >
-                <LogIn className="w-4 h-4 shrink-0" />
-                <span>Ingresar</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setAuthMode('register')}
-                className={`py-2.5 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer border whitespace-nowrap ${
-                  authMode === 'register'
-                    ? 'bg-[#D3845E] hover:bg-[#C3744F] text-white border-[#D3845E] shadow-xs'
-                    : 'bg-white text-[#3E2D23] border-[#E2D8CA] hover:bg-[#FDFBF7]'
-                }`}
-              >
-                <UserPlus className="w-4 h-4 shrink-0" />
-                <span>Registrarme</span>
-              </button>
+          {/* Tarjeta inferior glassmorphic "¿Cómo usarlo?" con 3 columnas */}
+          <div className="relative z-10 mt-8 rounded-2xl bg-[#2F1E10]/84 backdrop-blur-md border border-[#E5C185]/35 px-5 py-4 sm:px-6 sm:py-5 shadow-2xl">
+            <div className="flex items-center gap-2.5 mb-4">
+              <BookOpen className="w-5 h-5 text-[#F2D194] shrink-0" />
+              <h3 className="font-serif text-base sm:text-[17px] font-bold text-white whitespace-nowrap">
+                ¿Cómo usarlo?
+              </h3>
+              <div className="h-px flex-1 bg-[#E5C185]/30 ml-1" aria-hidden="true" />
             </div>
 
-            {/* Tarjeta blanca del formulario */}
-            <div className="bg-white rounded-2xl border border-[#EAE2D6] p-6 sm:p-7 shadow-[0_14px_34px_-14px_rgba(28,13,2,0.1)]">
-              {authMode === 'login' && (
-                <form onSubmit={handleLoginSubmit} className="space-y-4">
-                  <div className="pb-3 border-b border-[#EAE2D6]">
-                    <h3 className="text-lg font-bold text-[#1C0D02] flex items-center gap-2 leading-snug">
-                      <User className="w-5 h-5 text-[#5C4A38] shrink-0" />
-                      <span>Ingreso</span>
-                    </h3>
-                    <p className="text-[#6B5744] text-xs mt-1 leading-normal">
-                      Solo necesitas tu cédula y contraseña.
-                    </p>
-                  </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-0 sm:divide-x sm:divide-[#E5C185]/25">
+              <div className="sm:px-3 flex flex-col items-center text-center gap-2.5">
+                <span className="w-10 h-10 rounded-full bg-[#F5D8A8] text-[#2F1E10] flex items-center justify-center shrink-0 shadow-xs">
+                  <User className="w-5 h-5" />
+                </span>
+                <p className="text-xs text-white/95 leading-snug">
+                  Ingresa con tu cédula
+                  <br />
+                  y contraseña.
+                </p>
+              </div>
 
-                  {loginError && (
-                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
-                      {loginError}
-                    </div>
+              <div className="sm:px-3 flex flex-col items-center text-center gap-2.5">
+                <span className="w-10 h-10 rounded-full bg-[#F5D8A8] text-[#2F1E10] flex items-center justify-center shrink-0 shadow-xs">
+                  <Phone className="w-5 h-5" />
+                </span>
+                <p className="text-xs text-white/95 leading-snug">
+                  Mantén tu número
+                  <br />
+                  actualizado.
+                </p>
+              </div>
+
+              <div className="sm:px-3 flex flex-col items-center text-center gap-2.5">
+                <span className="w-10 h-10 rounded-full bg-[#F5D8A8] text-[#2F1E10] flex items-center justify-center shrink-0 shadow-xs">
+                  <Leaf className="w-5 h-5" />
+                </span>
+                <p className="text-xs text-white/95 leading-snug">
+                  Consulta la trazabilidad
+                  <br />
+                  de tus cultivos y ventas.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Columna Derecha: Fondo crema cálido con hojas botánicas + barra de voz centrada + formulario */}
+        <section className="relative bg-[#FBF7F0] flex flex-col justify-between px-5 py-6 sm:px-10 sm:py-7 overflow-hidden">
+          <BotanicalBranchCorner className="pointer-events-none select-none absolute -top-10 -left-10 w-52 h-52 text-[#DECDB5]/70" />
+          <BotanicalBranchCorner className="pointer-events-none select-none absolute -top-10 -right-10 w-52 h-52 text-[#DECDB5]/70 -scale-x-100" />
+          <BotanicalBranchCorner className="pointer-events-none select-none absolute -bottom-10 -left-10 w-52 h-52 text-[#DECDB5]/70 -scale-y-100" />
+          <BotanicalBranchCorner className="pointer-events-none select-none absolute -bottom-10 -right-10 w-52 h-52 text-[#DECDB5]/70 rotate-180" />
+
+          {/* Barra superior centrada del asistente de voz */}
+          <div className="relative z-20 flex justify-center">
+            <VoiceAssistantBar
+              variant="inline-light"
+              currentScreenTitle={screenTitle}
+              screenTextToRead={screenTextToRead}
+            />
+          </div>
+
+          {/* Contenedor central de autenticación */}
+          <div className="relative z-10 flex-1 flex items-center justify-center py-6">
+            <div className="w-full max-w-[420px]">
+              <div className="text-center mb-5">
+                <h2 className="font-serif text-3xl sm:text-[2.45rem] font-bold text-[#23140A] leading-tight tracking-tight">
+                  {authMode === 'login'
+                    ? 'Ingresar al sistema'
+                    : authMode === 'register'
+                    ? 'Crear cuenta'
+                    : 'Recuperar contraseña'}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#574536] mt-2 leading-relaxed">
+                  {authMode === 'login' ? (
+                    <>
+                      Accede con tu cédula y contraseña,
+                      <br />
+                      o regístrate si aún no tienes cuenta.
+                    </>
+                  ) : authMode === 'register' ? (
+                    'Completa los datos básicos para crear tu cuenta.'
+                  ) : (
+                    'Restablece tu clave de acceso con un código enviado a tu correo.'
                   )}
+                </p>
+              </div>
 
-                  <div>
-                    <label htmlFor="login-cedula" className="block text-sm font-bold text-[#2C1A11] mb-1.5">
-                      Cédula
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#7A6654]">
-                        <User className="w-4 h-4" />
-                      </div>
-                      <input
-                        id="login-cedula"
-                        type="text"
-                        value={loginCedula}
-                        onChange={(e) => setLoginCedula(e.target.value)}
-                        placeholder="Ej: 1098765432"
-                        className={`${loginInputClass} pl-10 pr-4`}
-                        disabled={loginLoading}
-                      />
-                    </div>
-                  </div>
+              {/* Pestañas unificadas en cápsula: Iniciar sesión / Crear cuenta */}
+              <div className="grid grid-cols-2 rounded-full border border-[#E5D7C6] bg-[#FCF8F2] p-0.5 mb-5 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('login')}
+                  className={`py-2.5 px-4 rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+                    authMode === 'login'
+                      ? 'bg-[#C46334] hover:bg-[#B2562A] text-white shadow-xs'
+                      : 'text-[#24150B] hover:bg-[#F4ECE1]/70'
+                  }`}
+                >
+                  <LogIn className="w-4 h-4 shrink-0" />
+                  <span>Iniciar sesión</span>
+                </button>
 
-                  <div>
-                    <label htmlFor="login-password" className="block text-sm font-bold text-[#2C1A11] mb-1.5">
-                      Contraseña
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#7A6654]">
-                        <Lock className="w-4 h-4" />
-                      </div>
-                      <input
-                        id="login-password"
-                        type={showLoginPassword ? 'text' : 'password'}
-                        value={loginPassword}
-                        onChange={(e) => setLoginPassword(e.target.value)}
-                        placeholder="••••••••••"
-                        className={`${loginInputClass} pl-10 pr-11`}
-                        disabled={loginLoading}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowLoginPassword(!showLoginPassword)}
-                        aria-label={showLoginPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#6B5744] hover:text-[#1C0D02] cursor-pointer"
-                      >
-                        {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                    <div className="mt-1.5 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => setAuthMode('recover')}
-                        className="text-xs font-medium text-[#A34818] hover:text-[#B84A00] hover:underline cursor-pointer"
-                      >
-                        ¿Olvidó su contraseña?
-                      </button>
-                    </div>
-                  </div>
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('register')}
+                  className={`py-2.5 px-4 rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+                    authMode === 'register'
+                      ? 'bg-[#C46334] hover:bg-[#B2562A] text-white shadow-xs'
+                      : 'text-[#24150B] hover:bg-[#F4ECE1]/70'
+                  }`}
+                >
+                  <UserPlus className="w-4 h-4 shrink-0" />
+                  <span>Crear cuenta</span>
+                </button>
+              </div>
 
-                  <button
-                    type="submit"
-                    disabled={loginLoading}
-                    className="w-full py-3 px-5 rounded-xl bg-[#5B8E76] hover:bg-[#4B7B65] disabled:opacity-60 text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
-                  >
-                    <span>{loginLoading ? 'Verificando...' : 'Entrar'}</span>
-                    {!loginLoading && <ArrowRight className="w-4 h-4" />}
-                  </button>
-                </form>
-              )}
-
-              {authMode === 'register' && (
-                <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
-                  <div className="pb-3 border-b border-[#E6DDD0]/80">
-                    <h3 className="text-lg font-bold text-[#1C0D02] flex items-center gap-2 leading-snug">
-                      <UserCheck className="w-5 h-5 text-[#005F3C] shrink-0" />
-                      <span>Registro</span>
-                    </h3>
-                    <p className="text-[#6B5744] text-xs mt-1 leading-normal">
-                      Completa los datos básicos para crear tu cuenta.
-                    </p>
-                  </div>
-
-                  {regError && (
-                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
-                      {regError}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Tarjeta blanca del formulario */}
+              <div className="bg-white rounded-2xl border border-[#EFE6DA] p-6 sm:p-7 shadow-[0_14px_34px_-10px_rgba(44,26,17,0.12)]">
+                {authMode === 'login' && (
+                  <form onSubmit={handleLoginSubmit} className="space-y-4">
                     <div>
-                      <label htmlFor="reg-nombre" className="block text-xs font-bold text-[#2C1A11] mb-1">
-                        Nombre completo
-                      </label>
-                      <input
-                        id="reg-nombre"
-                        type="text"
-                        value={regNombre}
-                        onChange={(e) => setRegNombre(e.target.value)}
-                        placeholder="Ej: Carlos Alberto Restrepo"
-                        className={`${registerInputClass} px-3.5`}
-                        disabled={regLoading}
-                      />
+                      <h3 className="text-lg font-bold text-[#23140A] flex items-center gap-2 leading-snug">
+                        <User className="w-5 h-5 text-[#2C1A11] shrink-0" />
+                        <span>Ingreso</span>
+                      </h3>
+                      <p className="text-[#6B5A4C] text-xs mt-1 leading-normal">
+                        Solo necesitas tu cédula y contraseña.
+                      </p>
                     </div>
+
+                    {loginError && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                        {loginError}
+                      </div>
+                    )}
+
                     <div>
-                      <label htmlFor="reg-cedula" className="block text-xs font-bold text-[#2C1A11] mb-1">
+                      <label htmlFor="login-cedula" className="block text-[13px] font-bold text-[#24150B] mb-1.5">
                         Cédula
                       </label>
-                      <input
-                        id="reg-cedula"
-                        type="text"
-                        value={regCedula}
-                        onChange={(e) => setRegCedula(e.target.value)}
-                        placeholder="Ej: 91234567"
-                        className={`${registerInputClass} px-3.5`}
-                        disabled={regLoading}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="reg-celular" className="block text-xs font-bold text-[#2C1A11] mb-1">
-                        Celular / WhatsApp
-                      </label>
-                      <input
-                        id="reg-celular"
-                        type="text"
-                        value={regCelular}
-                        onChange={(e) => setRegCelular(e.target.value)}
-                        placeholder="Ej: 311 234 5678"
-                        className={`${registerInputClass} px-3.5`}
-                        disabled={regLoading}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="reg-finca" className="block text-xs font-bold text-[#2C1A11] mb-1">
-                        Nombre de la finca
-                      </label>
-                      <input
-                        id="reg-finca"
-                        type="text"
-                        value={regNombreFinca}
-                        onChange={(e) => setRegNombreFinca(e.target.value)}
-                        placeholder="Ej: Finca San José"
-                        className={`${registerInputClass} px-3.5`}
-                        disabled={regLoading}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="reg-correo" className="block text-xs font-bold text-[#2C1A11] mb-1">
-                      Correo electrónico
-                    </label>
-                    <input
-                      id="reg-correo"
-                      type="email"
-                      value={regCorreo}
-                      onChange={(e) => setRegCorreo(e.target.value)}
-                      placeholder="Ej: productor@correo.com"
-                      className={`${registerInputClass} px-3.5`}
-                      disabled={regLoading}
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="reg-password" className="block text-xs font-bold text-[#2C1A11] mb-1">
-                      Contraseña
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="reg-password"
-                        type={showRegPassword ? 'text' : 'password'}
-                        value={regPassword}
-                        onChange={(e) => setRegPassword(e.target.value)}
-                        placeholder="Mínimo 8 caracteres y 1 mayúscula"
-                        className={`${registerInputClass} pl-3.5 pr-16`}
-                        disabled={regLoading}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowRegPassword(!showRegPassword)}
-                        aria-label={showRegPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-xs font-semibold text-[#2C1A11] hover:text-[#B84A00] cursor-pointer"
-                      >
-                        {showRegPassword ? 'Ocultar' : 'Ver'}
-                      </button>
-                    </div>
-                    <PasswordStrengthMeter password={regPassword} />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={regLoading}
-                    className="w-full py-2.5 px-5 rounded-xl bg-[#B84A00] hover:bg-[#D95B00] disabled:opacity-60 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
-                  >
-                    <span>{regLoading ? 'Creando cuenta...' : 'Crear cuenta'}</span>
-                    {!regLoading && <ArrowRight className="w-4 h-4" />}
-                  </button>
-                </form>
-              )}
-
-              {authMode === 'recover' && (
-                <form onSubmit={handleRecoverSubmit} className="space-y-3.5">
-                  <div className="pb-3 border-b border-[#E6DDD0]/80">
-                    <h3 className="text-lg font-bold text-[#1C0D02] flex items-center gap-2 leading-snug">
-                      <KeyRound className="w-5 h-5 text-[#B84A00] shrink-0" />
-                      <span>Olvidó contraseña</span>
-                    </h3>
-                    <p className="text-[#6B5744] text-xs mt-1 leading-normal">
-                      {recStep === 'request'
-                        ? 'Te enviaremos un código temporal de 6 dígitos a tu correo registrado.'
-                        : 'Ingresa el código recibido en tu correo y define tu nueva contraseña.'}
-                    </p>
-                  </div>
-
-                  {recMessage && (
-                    <div
-                      className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
-                        recMessage.type === 'ok'
-                          ? 'bg-emerald-50 border-emerald-300 text-[#005F3C]'
-                          : 'bg-rose-50 border-rose-200 text-rose-800'
-                      }`}
-                    >
-                      {recMessage.type === 'ok' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
-                      <span>{recMessage.text}</span>
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#2C1A11] mb-1">
-                      Cédula registrada
-                    </label>
-                    <input
-                      type="text"
-                      value={recCedula}
-                      onChange={(e) => setRecCedula(e.target.value)}
-                      placeholder="Ej: 1098765432"
-                      className={`${loginInputClass} px-3.5`}
-                      disabled={recLoading || recStep === 'confirm'}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#2C1A11] mb-1">
-                      Correo electrónico registrado
-                    </label>
-                    <input
-                      type="email"
-                      value={recCorreo}
-                      onChange={(e) => setRecCorreo(e.target.value)}
-                      placeholder="Ej: productor@correo.com"
-                      className={`${loginInputClass} px-3.5`}
-                      disabled={recLoading || recStep === 'confirm'}
-                    />
-                  </div>
-
-                  {recStep === 'confirm' && (
-                    <>
-                      <div>
-                        <label className="block text-xs font-bold text-[#2C1A11] mb-1">
-                          Código de verificación (6 dígitos)
-                        </label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#7D6B5A]">
+                          <User className="w-4 h-4" />
+                        </div>
                         <input
+                          id="login-cedula"
                           type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={recCodigo}
-                          onChange={(e) => setRecCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          placeholder="Ej: 482910"
-                          className={`${loginInputClass} px-3.5 tracking-widest`}
-                          disabled={recLoading}
+                          value={loginCedula}
+                          onChange={(e) => setLoginCedula(e.target.value)}
+                          placeholder="Ej: 1098765432"
+                          className={`${loginInputClass} pl-10 pr-4`}
+                          disabled={loginLoading}
                         />
                       </div>
+                    </div>
 
-                      <div>
-                        <label className="block text-xs font-bold text-[#2C1A11] mb-1">
-                          Nueva contraseña
-                        </label>
+                    <div>
+                      <label htmlFor="login-password" className="block text-[13px] font-bold text-[#24150B] mb-1.5">
+                        Contraseña
+                      </label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#7D6B5A]">
+                          <Lock className="w-4 h-4" />
+                        </div>
                         <input
-                          type="password"
-                          value={recNewPassword}
-                          onChange={(e) => setRecNewPassword(e.target.value)}
-                          placeholder="Mínimo 8 caracteres y 1 mayúscula"
-                          className={`${loginInputClass} px-3.5`}
-                          disabled={recLoading}
+                          id="login-password"
+                          type={showLoginPassword ? 'text' : 'password'}
+                          value={loginPassword}
+                          onChange={(e) => setLoginPassword(e.target.value)}
+                          placeholder="••••••••••"
+                          className={`${loginInputClass} pl-10 pr-11`}
+                          disabled={loginLoading}
                         />
-                        <PasswordStrengthMeter password={recNewPassword} />
+                        <button
+                          type="button"
+                          onClick={() => setShowLoginPassword(!showLoginPassword)}
+                          aria-label={showLoginPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                          className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#6B5A4C] hover:text-[#23140A] cursor-pointer"
+                        >
+                          {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
                       </div>
-                    </>
-                  )}
+                      <div className="mt-2 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setAuthMode('recover')}
+                          className="text-xs font-semibold text-[#B34D22] hover:text-[#8E3814] underline underline-offset-2 cursor-pointer"
+                        >
+                          ¿Olvidó su contraseña?
+                        </button>
+                      </div>
+                    </div>
 
-                  <div className="flex items-center gap-2.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (recStep === 'confirm') {
-                          setRecStep('request');
-                          setRecCodigo('');
-                          setRecMessage(null);
-                        } else {
-                          setAuthMode('login');
-                        }
-                      }}
-                      className="px-4 py-2.5 rounded-xl bg-[#FAF6F0] hover:bg-[#EFE6D8] border border-[#E6DDD0] text-[#2C1A11] font-bold text-xs cursor-pointer transition-colors"
-                    >
-                      {recStep === 'confirm' ? 'Cambiar datos' : 'Volver a Ingresar'}
-                    </button>
                     <button
                       type="submit"
-                      disabled={recLoading}
-                      className="flex-1 py-2.5 px-4 rounded-xl bg-[#5B8E76] hover:bg-[#4B7B65] disabled:opacity-60 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
+                      disabled={loginLoading}
+                      className="w-full py-3 px-5 rounded-xl bg-[#253B1E] hover:bg-[#1C2F16] disabled:opacity-60 text-white font-semibold text-sm sm:text-[15px] flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
                     >
-                      <span>
-                        {recLoading
-                          ? 'Procesando...'
-                          : recStep === 'request'
-                            ? 'Enviar código al correo'
-                            : 'Restablecer contraseña'}
-                      </span>
-                      {!recLoading && <ArrowRight className="w-4 h-4" />}
+                      {!loginLoading && <LogIn className="w-4 h-4 shrink-0" />}
+                      <span>{loginLoading ? 'Verificando...' : 'Iniciar sesión'}</span>
                     </button>
-                  </div>
-                </form>
-              )}
+                  </form>
+                )}
+
+                {authMode === 'register' && (
+                  <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+                    <div>
+                      <h3 className="text-lg font-bold text-[#23140A] flex items-center gap-2 leading-snug">
+                        <UserCheck className="w-5 h-5 text-[#253B1E] shrink-0" />
+                        <span>Registro</span>
+                      </h3>
+                      <p className="text-[#6B5A4C] text-xs mt-1 leading-normal">
+                        Completa los datos básicos para crear tu cuenta.
+                      </p>
+                    </div>
+
+                    {regError && (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                        {regError}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="reg-nombre" className="block text-xs font-bold text-[#24150B] mb-1">
+                          Nombre completo
+                        </label>
+                        <input
+                          id="reg-nombre"
+                          type="text"
+                          value={regNombre}
+                          onChange={(e) => setRegNombre(e.target.value)}
+                          placeholder="Ej: Carlos Alberto Restrepo"
+                          className={`${registerInputClass} px-3.5`}
+                          disabled={regLoading}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="reg-cedula" className="block text-xs font-bold text-[#24150B] mb-1">
+                          Cédula
+                        </label>
+                        <input
+                          id="reg-cedula"
+                          type="text"
+                          value={regCedula}
+                          onChange={(e) => setRegCedula(e.target.value)}
+                          placeholder="Ej: 91234567"
+                          className={`${registerInputClass} px-3.5`}
+                          disabled={regLoading}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="reg-celular" className="block text-xs font-bold text-[#24150B] mb-1">
+                          Celular / WhatsApp
+                        </label>
+                        <input
+                          id="reg-celular"
+                          type="text"
+                          value={regCelular}
+                          onChange={(e) => setRegCelular(e.target.value)}
+                          placeholder="Ej: 311 234 5678"
+                          className={`${registerInputClass} px-3.5`}
+                          disabled={regLoading}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="reg-finca" className="block text-xs font-bold text-[#24150B] mb-1">
+                          Nombre de la finca
+                        </label>
+                        <input
+                          id="reg-finca"
+                          type="text"
+                          value={regNombreFinca}
+                          onChange={(e) => setRegNombreFinca(e.target.value)}
+                          placeholder="Ej: Finca San José"
+                          className={`${registerInputClass} px-3.5`}
+                          disabled={regLoading}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="reg-correo" className="block text-xs font-bold text-[#24150B] mb-1">
+                        Correo electrónico
+                      </label>
+                      <input
+                        id="reg-correo"
+                        type="email"
+                        value={regCorreo}
+                        onChange={(e) => setRegCorreo(e.target.value)}
+                        placeholder="Ej: productor@correo.com"
+                        className={`${registerInputClass} px-3.5`}
+                        disabled={regLoading}
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="reg-password" className="block text-xs font-bold text-[#24150B] mb-1">
+                        Contraseña
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="reg-password"
+                          type={showRegPassword ? 'text' : 'password'}
+                          value={regPassword}
+                          onChange={(e) => setRegPassword(e.target.value)}
+                          placeholder="Mínimo 8 caracteres y 1 mayúscula"
+                          className={`${registerInputClass} pl-3.5 pr-11`}
+                          disabled={regLoading}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegPassword(!showRegPassword)}
+                          aria-label={showRegPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                          className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#6B5A4C] hover:text-[#23140A] cursor-pointer"
+                        >
+                          {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                      <PasswordStrengthMeter password={regPassword} />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={regLoading}
+                      className="w-full py-3 px-5 rounded-xl bg-[#253B1E] hover:bg-[#1C2F16] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+                    >
+                      {!regLoading && <UserPlus className="w-4 h-4 shrink-0" />}
+                      <span>{regLoading ? 'Creando cuenta...' : 'Crear cuenta'}</span>
+                    </button>
+                  </form>
+                )}
+
+                {authMode === 'recover' && (
+                  <form onSubmit={handleRecoverSubmit} className="space-y-3.5">
+                    <div>
+                      <h3 className="text-lg font-bold text-[#23140A] flex items-center gap-2 leading-snug">
+                        <KeyRound className="w-5 h-5 text-[#C46334] shrink-0" />
+                        <span>Olvidó contraseña</span>
+                      </h3>
+                      <p className="text-[#6B5A4C] text-xs mt-1 leading-normal">
+                        {recStep === 'request'
+                          ? 'Te enviaremos un código temporal de 6 dígitos a tu correo registrado.'
+                          : 'Ingresa el código recibido en tu correo y define tu nueva contraseña.'}
+                      </p>
+                    </div>
+
+                    {recMessage && (
+                      <div
+                        className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                          recMessage.type === 'ok'
+                            ? 'bg-emerald-50 border-emerald-300 text-[#005F3C]'
+                            : 'bg-rose-50 border-rose-200 text-rose-800'
+                        }`}
+                      >
+                        {recMessage.type === 'ok' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
+                        <span>{recMessage.text}</span>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#24150B] mb-1">
+                        Cédula registrada
+                      </label>
+                      <input
+                        type="text"
+                        value={recCedula}
+                        onChange={(e) => setRecCedula(e.target.value)}
+                        placeholder="Ej: 1098765432"
+                        className={`${loginInputClass} px-3.5`}
+                        disabled={recLoading || recStep === 'confirm'}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#24150B] mb-1">
+                        Correo electrónico registrado
+                      </label>
+                      <input
+                        type="email"
+                        value={recCorreo}
+                        onChange={(e) => setRecCorreo(e.target.value)}
+                        placeholder="Ej: productor@correo.com"
+                        className={`${loginInputClass} px-3.5`}
+                        disabled={recLoading || recStep === 'confirm'}
+                      />
+                    </div>
+
+                    {recStep === 'confirm' && (
+                      <>
+                        <div>
+                          <label className="block text-xs font-bold text-[#24150B] mb-1">
+                            Código de verificación (6 dígitos)
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            value={recCodigo}
+                            onChange={(e) => setRecCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                            placeholder="Ej: 482910"
+                            className={`${loginInputClass} px-3.5 tracking-widest`}
+                            disabled={recLoading}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-[#24150B] mb-1">
+                            Nueva contraseña
+                          </label>
+                          <input
+                            type="password"
+                            value={recNewPassword}
+                            onChange={(e) => setRecNewPassword(e.target.value)}
+                            placeholder="Mínimo 8 caracteres y 1 mayúscula"
+                            className={`${loginInputClass} px-3.5`}
+                            disabled={recLoading}
+                          />
+                          <PasswordStrengthMeter password={recNewPassword} />
+                        </div>
+                      </>
+                    )}
+
+                    <div className="flex items-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (recStep === 'confirm') {
+                            setRecStep('request');
+                            setRecCodigo('');
+                            setRecMessage(null);
+                          } else {
+                            setAuthMode('login');
+                          }
+                        }}
+                        className="px-4 py-2.5 rounded-xl bg-[#FAF6F0] hover:bg-[#EFE6D8] border border-[#E6DDD0] text-[#24150B] font-bold text-xs cursor-pointer transition-colors"
+                      >
+                        {recStep === 'confirm' ? 'Cambiar datos' : 'Volver'}
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={recLoading}
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-[#253B1E] hover:bg-[#1C2F16] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors"
+                      >
+                        <span>
+                          {recLoading
+                            ? 'Procesando...'
+                            : recStep === 'request'
+                              ? 'Enviar código al correo'
+                              : 'Restablecer contraseña'}
+                        </span>
+                        {!recLoading && <ArrowRight className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="h-2 shrink-0" aria-hidden="true" />
+        </section>
+      </div>
+
+      {/* Pie de página oscuro con marca ADSO y accesos informativos */}
+      <footer className="bg-[#2D1A0E] text-[#E8DAC8] py-3.5 px-5 sm:px-8 shrink-0">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-3 text-center sm:text-left">
+            <CacaoPodOutlineIcon className="w-6 h-6 text-[#E6C386] shrink-0" />
+            <span className="hidden sm:inline-block h-4 w-px bg-white/20" aria-hidden="true" />
+            <span className="text-[#E8DAC8]/95">
+              Sistema de Gestión de Cacao ADSO © 2026 - Diseñado para Pequeños y Medianos Cacaoteros
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3 sm:gap-4 text-[#E8DAC8]/95">
+            <button
+              type="button"
+              onClick={() => setFooterModal('ayuda')}
+              className="inline-flex items-center gap-1.5 hover:text-[#F0C987] transition-colors cursor-pointer"
+            >
+              <Info className="w-4 h-4 shrink-0" />
+              <span>Ayuda</span>
+            </button>
+            <span className="h-3.5 w-px bg-white/20" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => setFooterModal('seguridad')}
+              className="inline-flex items-center gap-1.5 hover:text-[#F0C987] transition-colors cursor-pointer"
+            >
+              <Shield className="w-4 h-4 shrink-0" />
+              <span>Seguridad</span>
+            </button>
+            <span className="h-3.5 w-px bg-white/20" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => setFooterModal('accesibilidad')}
+              className="inline-flex items-center gap-1.5 hover:text-[#F0C987] transition-colors cursor-pointer"
+            >
+              <Accessibility className="w-4 h-4 shrink-0" />
+              <span>Accesibilidad</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {footerModalContent && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fadeIn"
+          onClick={() => setFooterModal(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={footerModalContent.title}
+            className="w-full max-w-md rounded-2xl border border-[#E5D7C6] bg-[#FBF7F0] p-6 text-[#24150B] shadow-2xl animate-scaleUp"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <h3 className="font-serif text-xl font-bold text-[#24150B]">{footerModalContent.title}</h3>
+              <button
+                type="button"
+                onClick={() => setFooterModal(null)}
+                aria-label="Cerrar ventana"
+                className="rounded-lg p-1.5 text-[#574536] hover:bg-[#EFE6D8] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-[#574536] leading-relaxed">{footerModalContent.body}</p>
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setFooterModal(null)}
+                className="px-4 py-2 rounded-xl bg-[#253B1E] hover:bg-[#1C2F16] text-white text-xs font-semibold cursor-pointer transition-colors"
+              >
+                Entendido
+              </button>
             </div>
           </div>
         </div>
-
-        <div className="h-2 shrink-0" aria-hidden="true" />
-      </section>
+      )}
     </div>
   );
 };

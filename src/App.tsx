@@ -917,7 +917,7 @@ export default function App() {
   // Renderizado Aislado e Independiente para Autenticación (Login / Registro)
   if (activeTab === 'auth' || !currentUser) {
     return (
-      <div className="min-h-screen bg-[#FAF6F0] text-[#2C1A11] flex flex-col font-sans selection:bg-amber-200 selection:text-[#1C0D02]">
+      <div className="min-h-screen bg-[#FBF7F0] text-[#24150B] flex flex-col font-sans selection:bg-amber-200 selection:text-[#1C0D02]">
         <main className="flex-1 flex flex-col min-h-0">
           <AuthView
             currentUser={currentUser}
@@ -928,10 +928,6 @@ export default function App() {
             screenTextToRead={screenTitles.auth.speech}
           />
         </main>
-
-        <footer className="bg-[#2B1B12] text-[#E6D6C3] border-t-2 border-[#B84A00] py-3 px-4 text-center text-xs font-medium shrink-0">
-          Sistema de Gestión de Cacao ADSO © 2026 - Diseñado para Pequeños y Medianos Cacaoteros
-        </footer>
       </div>
     );
   }
