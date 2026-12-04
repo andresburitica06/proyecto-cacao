@@ -2,3 +2,5 @@ allowBuilds:
   '@google/genai': false
   esbuild: false
   protobufjs: false
+minimumReleaseAgeExclude:
+  - nodemailer@10.6.3
