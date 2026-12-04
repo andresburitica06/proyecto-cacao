@@ -5,9 +5,10 @@
  */
 
 import { useState, useEffect, useMemo } from 'react';
-import { Accessibility, Info, Shield, X } from 'lucide-react';
+import { Accessibility, ChevronDown, Info, LogOut, Menu, Shield, User, X } from 'lucide-react';
 import { ActiveTab, Navbar } from './components/Navbar';
 import { VoiceAssistantBar } from './components/VoiceAssistantBar';
+import { voiceAssistant } from './services/voiceAssistant';
 import { AuthView } from './components/AuthView';
 import { DashboardView } from './components/DashboardView';
 import { FincasView } from './components/FincasView';
@@ -38,15 +39,15 @@ import bgCosechaImg from './assets/images/bg_cosecha_secado_1795612274971.jpg';
 import bgHistorialesImg from './assets/images/bg_historiales_trabajo_1795612275384.jpg';
 import bgVentasImg from './assets/images/bg_ventas_mula_1795612276046.jpg';
 
-const MODULE_BACKGROUNDS: Record<string, { src: string; alt: string }> = {
-  dashboard:     { src: bgInicioImg,      alt: 'Mazorcas de cacao' },
-  fincas:        { src: bgFincasImg,      alt: 'Paisaje finca cacaotera' },
-  recoleccion:   { src: bgCosechaImg,     alt: 'Cosecha de cacao' },
-  inventario:    { src: bgHistorialesImg, alt: 'Trabajo en finca' },
-  ventas_caja:   { src: bgVentasImg,      alt: 'Venta de cacao' },
-  clientes:      { src: bgInicioImg,      alt: 'Panel administrativo' },
-  configuracion: { src: bgInicioImg,      alt: 'Base de datos' },
-  perfil:        { src: bgInicioImg,      alt: 'Perfil de usuario' },
+const MODULE_BACKGROUNDS: Record<string, { src: string; alt: string; position?: string }> = {
+  dashboard:     { src: bgInicioImg,      alt: 'Mazorcas de cacao',         position: 'object-center' },
+  fincas:        { src: bgFincasImg,      alt: 'Paisaje finca cacaotera',   position: 'object-[50%_35%]' },
+  recoleccion:   { src: bgCosechaImg,     alt: 'Cosecha de cacao',          position: 'object-[50%_40%]' },
+  inventario:    { src: bgHistorialesImg, alt: 'Trabajo en finca',          position: 'object-[50%_22%]' },
+  ventas_caja:   { src: bgVentasImg,      alt: 'Venta de cacao',            position: 'object-[50%_28%]' },
+  clientes:      { src: bgInicioImg,      alt: 'Panel administrativo',      position: 'object-center' },
+  configuracion: { src: bgInicioImg,      alt: 'Base de datos',             position: 'object-center' },
+  perfil:        { src: bgFincasImg,      alt: 'Perfil de usuario',         position: 'object-[50%_35%]' },
 };
 
 import { 
@@ -93,6 +94,8 @@ export default function App() {
   const [calendarRefreshKey, setCalendarRefreshKey] = useState(0);
   const [tomorrowNoticeDismissed, setTomorrowNoticeDismissed] = useState(false);
   const [footerModal, setFooterModal] = useState<'ayuda' | 'seguridad' | 'accesibilidad' | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   // Estados principales del dominio cacaotero sincronizados con el backend
   const [fincas, setFincas] = useState<Finca[]>([]);
@@ -556,40 +559,156 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] text-stone-900 flex flex-col font-sans selection:bg-amber-300 selection:text-amber-950">
-      
-      {/* 1. Lector de Voz Integrado (Requisito #2: Botón flotante claro superior en cada pantalla) */}
-      <VoiceAssistantBar
-        currentScreenTitle={screenTitles[activeTab].title}
-        screenTextToRead={screenTitles[activeTab].speech}
-      />
-
-      {/* 2. Navegación Principal del Sistema (Solo visible tras iniciar sesión) */}
-      <Navbar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        totalKilosInventario={totalKilosInventario}
-        cajaSaldoDia={cajaSaldoDia}
-        currentUser={currentUser}
-        isAdmin={isAdmin}
-        onLogout={handleLogout}
-        onOpenProfile={() => setActiveTab('perfil')}
-        calendarAlertCount={calendarAlerts.length}
-        onOpenHarvest={() => setHarvestView('registro')}
-      />
-
-      {/* 3. Área Principal de Contenido del Módulo */}
-      <main className="flex-1 relative overflow-hidden bg-[#1C0D02]">
-        <img
-          src={MODULE_BACKGROUNDS[activeTab]?.src || bgInicioImg}
-          alt={MODULE_BACKGROUNDS[activeTab]?.alt || ''}
-          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
+    <div className="min-h-screen bg-[#1C0D02] text-stone-900 flex flex-col font-sans selection:bg-amber-300 selection:text-amber-950">
+      {/* Cuadrícula principal: Panel lateral izquierdo + Área principal con fondo, cabecera flotante y contenido */}
+      <div className="flex-1 flex min-w-0">
+        {/* 1. Panel Lateral Izquierdo de Módulos */}
+        <Navbar
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          totalKilosInventario={totalKilosInventario}
+          cajaSaldoDia={cajaSaldoDia}
+          currentUser={currentUser}
+          isAdmin={isAdmin}
+          onLogout={handleLogout}
+          calendarAlertCount={calendarAlerts.length}
+          onOpenHarvest={() => setHarvestView('registro')}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
         />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-[#FAF6F0]/25 via-[#FAF6F0]/35 to-[#1C0D02]/45 backdrop-blur-[1.5px] pointer-events-none"
-        />
-        <div className="relative z-10 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
+
+        {/* 2. Columna Derecha: Fondo fotográfico nítido (sin estiramiento ni blur) + Cabecera flotante + Contenido */}
+        <div className="flex-1 min-w-0 relative overflow-x-clip flex flex-col bg-[#1C0D02]">
+          <div aria-hidden="true" className="pointer-events-none select-none absolute inset-0 overflow-clip">
+            <div className="sticky top-0 h-screen w-full overflow-hidden">
+              <img
+                src={MODULE_BACKGROUNDS[activeTab]?.src || bgInicioImg}
+                alt={MODULE_BACKGROUNDS[activeTab]?.alt || ''}
+                decoding="async"
+                fetchPriority="high"
+                className={`w-full h-full object-cover ${MODULE_BACKGROUNDS[activeTab]?.position || 'object-center'} contrast-[1.06] saturate-[0.82] brightness-[0.86]`}
+              />
+              {/* Velo cálido cacao sin blur: mantiene la fotografía nítida y apacigua el fondo detrás de las tarjetas */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(24, 12, 5, 0.46) 0%, rgba(28, 15, 7, 0.36) 45%, rgba(20, 10, 4, 0.56) 100%)'
+                }}
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 76% 70% at 50% 48%, rgba(24, 13, 5, 0.34) 0%, rgba(18, 9, 3, 0.12) 68%, rgba(15, 8, 3, 0.44) 100%)'
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Cabecera flotante superior: menú móvil (izquierda) + controles de voz y usuario (derecha) */}
+          <header className="relative z-30 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-3.5 pb-1 flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Abrir menú de módulos"
+              className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#2B160A]/95 hover:bg-[#3A1E0E] text-[#FAF2E6] border border-[#C99546]/55 text-xs sm:text-sm font-bold shadow-[0_6px_18px_-6px_rgba(28,13,2,0.55)] cursor-pointer"
+            >
+              <Menu className="w-4 h-4 text-[#F2BE5C]" />
+              <span>Menú</span>
+            </button>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5 ml-auto">
+              <VoiceAssistantBar
+                variant="floating-pills"
+                currentScreenTitle={screenTitles[activeTab].title}
+                screenTextToRead={screenTitles[activeTab].speech}
+              />
+
+              {/* Píldora oscura de usuario con desplegable a Perfil y Cerrar sesión */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen((open) => !open)}
+                  aria-expanded={userMenuOpen}
+                  aria-haspopup="menu"
+                  title="Ver perfil u opciones de cuenta"
+                  className="inline-flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full bg-[#2B160A]/92 hover:bg-[#3B1F0F] text-[#FAF2E6] border border-[#C99546]/55 text-xs sm:text-sm font-bold shadow-[0_6px_18px_-6px_rgba(28,13,2,0.55)] transition-colors cursor-pointer"
+                >
+                  {currentUser.fotoPerfil ? (
+                    <img
+                      src={currentUser.fotoPerfil}
+                      alt=""
+                      className="w-7 h-7 rounded-full border border-[#F2BE5C]/80 object-cover shrink-0"
+                    />
+                  ) : (
+                    <span className="w-7 h-7 rounded-full bg-[#FFF3DC] text-[#2B160A] flex items-center justify-center shrink-0">
+                      <User className="w-4 h-4" />
+                    </span>
+                  )}
+                  <span className="max-w-[140px] sm:max-w-[190px] truncate">
+                    Usuario: {currentUser.nombreCompleto}
+                  </span>
+                  <ChevronDown className={`w-4 h-4 text-[#EAB964] transition-transform shrink-0 ${userMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {userMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setUserMenuOpen(false)}
+                      aria-hidden="true"
+                    />
+                    <div
+                      role="menu"
+                      className="absolute right-0 mt-2 w-60 rounded-2xl bg-[#2B160A] border border-[#C99546]/50 text-[#FAF2E6] shadow-2xl py-2 z-40 animate-fadeIn"
+                    >
+                      <div className="px-4 py-2 border-b border-[#C99546]/25">
+                        <p className="text-sm font-extrabold text-[#FFF3DC] truncate">
+                          {currentUser.nombreCompleto}
+                        </p>
+                        {currentUser.nombreFincaVereda && (
+                          <p className="text-xs text-[#E4CFAF] truncate mt-0.5">
+                            {currentUser.nombreFincaVereda}
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          setActiveTab('perfil');
+                        }}
+                        className="w-full px-4 py-2.5 text-left text-sm font-semibold hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <User className="w-4 h-4 text-[#F2BE5C]" />
+                        <span>Mi perfil</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          voiceAssistant.speak('Cerrando sesión. Volviendo a la pantalla de ingreso.', true);
+                          handleLogout();
+                        }}
+                        className="w-full px-4 py-2.5 text-left text-sm font-semibold text-rose-200 hover:bg-rose-950/60 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4 text-rose-300" />
+                        <span>Cerrar sesión</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </header>
+
+          {/* 3. Área Principal de Contenido del Módulo (sin modificar las pantallas internas) */}
+          <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3 pb-6">
 
         {calendarAlertsError && (
           <div className="mb-4 rounded-xl border border-rose-300/80 bg-rose-50/95 px-4 py-3 text-sm font-medium text-rose-800 shadow-lg backdrop-blur-sm" role="alert">
@@ -769,13 +888,14 @@ export default function App() {
 
         {activeTab === 'configuracion' && isAdmin && <DatabaseSetupView />}
 
+          </main>
         </div>
-      </main>
+      </div>
 
-      {/* 4. Pie de página compacto con los colores de la interfaz */}
-      <footer className="bg-[#2C1A11] text-[#FAF6F0] border-t-2 border-[#B84A00] py-3.5 px-4 sm:px-6 lg:pr-24 mt-auto shadow-[0_-4px_16px_rgba(28,13,2,0.18)]">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-xs sm:text-[13px]">
-          <div className="flex items-center gap-3.5 text-center md:text-left">
+      {/* 4. Pie de página inferior de ancho completo acorde al diseño de referencia */}
+      <footer className="relative z-20 bg-[#241208] text-[#EFE2CF] border-t border-[#C99546]/45 py-3 px-4 sm:px-6 lg:pr-24 mt-auto shadow-[0_-4px_18px_rgba(18,8,2,0.35)]">
+        <div className="w-full flex flex-col md:flex-row items-center justify-between gap-3 text-xs sm:text-[13px]">
+          <div className="flex items-center gap-3 text-center md:text-left">
             <svg
               viewBox="0 0 48 48"
               fill="none"
@@ -783,7 +903,7 @@ export default function App() {
               strokeWidth="1.8"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="w-8 h-8 text-amber-400 shrink-0"
+              className="w-7 h-7 text-[#F2BE5C] shrink-0"
               aria-hidden="true"
             >
               <path d="M20 7c-6.5 3.6-11 10.6-11 18.4 0 6.8 4.4 12.6 11 15.6 6.6-3 11-8.8 11-15.6C31 17.6 26.5 10.6 20 7Z" />
@@ -795,48 +915,40 @@ export default function App() {
               <path d="M20 4v3" />
               <path d="M20 6c2.5-2.5 6-3 9-1.5-1.5 2.8-4.8 4.2-8.2 3.4" />
             </svg>
-            <span className="hidden md:inline-block h-5 w-px bg-[#FAF6F0]/20 shrink-0" aria-hidden="true" />
-            <span className="text-[#FAF6F0]/95 font-medium">
-              Sistema de Gestión de Cacao ADSO © 2026 - Diseñado para Pequeños y Medianos Cacaoteros
+            <span className="text-[#F5E9D6] font-medium">
+              Sistema de Gestión de Cacao ADSO © 2026
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[#E6D6C3]">
-            <span className="hidden md:inline-block h-5 w-px bg-[#FAF6F0]/20 shrink-0" aria-hidden="true" />
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[#EADAC2]">
             <button
               type="button"
               onClick={() => setFooterModal('ayuda')}
-              className="inline-flex items-center gap-2 hover:text-amber-300 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 hover:text-[#F6CC78] transition-colors cursor-pointer"
             >
-              <span className="w-7 h-7 rounded-full bg-[#1C0D02]/75 border border-[#5C3A24]/50 flex items-center justify-center shrink-0">
-                <Info className="w-3.5 h-3.5 text-[#FAF6F0]" />
-              </span>
+              <Info className="w-4 h-4 text-[#F2BE5C] shrink-0" />
               <span className="font-medium">Ayuda</span>
             </button>
 
-            <span className="h-5 w-px bg-[#FAF6F0]/20 shrink-0" aria-hidden="true" />
+            <span className="h-4 w-px bg-[#C99546]/35 shrink-0" aria-hidden="true" />
 
             <button
               type="button"
               onClick={() => setFooterModal('seguridad')}
-              className="inline-flex items-center gap-2 hover:text-amber-300 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 hover:text-[#F6CC78] transition-colors cursor-pointer"
             >
-              <span className="w-7 h-7 rounded-full bg-[#1C0D02]/75 border border-[#5C3A24]/50 flex items-center justify-center shrink-0">
-                <Shield className="w-3.5 h-3.5 text-[#FAF6F0]" />
-              </span>
+              <Shield className="w-4 h-4 text-[#F2BE5C] shrink-0" />
               <span className="font-medium">Seguridad</span>
             </button>
 
-            <span className="h-5 w-px bg-[#FAF6F0]/20 shrink-0" aria-hidden="true" />
+            <span className="h-4 w-px bg-[#C99546]/35 shrink-0" aria-hidden="true" />
 
             <button
               type="button"
               onClick={() => setFooterModal('accesibilidad')}
-              className="inline-flex items-center gap-2 hover:text-amber-300 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 hover:text-[#F6CC78] transition-colors cursor-pointer"
             >
-              <span className="w-7 h-7 rounded-full bg-[#1C0D02]/75 border border-[#5C3A24]/50 flex items-center justify-center shrink-0">
-                <Accessibility className="w-3.5 h-3.5 text-[#FAF6F0]" />
-              </span>
+              <Accessibility className="w-4 h-4 text-[#F2BE5C] shrink-0" />
               <span className="font-medium">Accesibilidad</span>
             </button>
           </div>
@@ -873,10 +985,10 @@ export default function App() {
             </div>
             <p className="text-sm text-[#5C4A38] leading-relaxed">
               {footerModal === 'ayuda'
-                ? 'Usa las pestañas superiores para gestionar tus fincas, registrar cosechas, revisar el historial y llevar el control de ventas y caja. También puedes consultarle al Asistente de Cacao en el botón verde de la esquina inferior derecha.'
+                ? 'Usa el panel lateral izquierdo para gestionar tus fincas, registrar cosechas, revisar el historial y llevar el control de ventas y caja. También puedes consultarle al Asistente de Cacao en el botón verde de la esquina inferior derecha.'
                 : footerModal === 'seguridad'
                 ? 'Tu sesión está protegida con acceso cifrado y solo tú puedes ver la información de tus fincas, cosechas, inventario y caja. Recuerda cerrar sesión si usas un equipo compartido.'
-                : 'En la barra superior tienes el botón amarillo "Escuchar Pantalla" para oír en voz alta las instrucciones de cada módulo, ajustar la velocidad de voz o silenciar el audio cuando lo necesites.'}
+                : 'En la parte superior derecha tienes el botón "Escuchar pantalla" para oír en voz alta las instrucciones de cada módulo, cambiar entre voz lenta o normal y silenciar el audio cuando lo necesites.'}
             </p>
             <div className="mt-5 flex justify-end">
               <button
