@@ -298,6 +298,18 @@ CREATE TABLE estado_aplicacion (
   actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
+-- Tabla `mercado_cacao_historico`: historial local de precios de referencia
+-- consultado por el módulo de mercado (el servidor también la crea al iniciar).
+CREATE TABLE mercado_cacao_historico (
+  fecha DATE PRIMARY KEY,
+  precio_bolsa_usd_ton DECIMAL(12,2) NOT NULL,
+  trm_cop DECIMAL(12,2) NOT NULL,
+  factor_local DECIMAL(6,4) NOT NULL DEFAULT 0.8500,
+  precio_referencia_kg_cop DECIMAL(12,2) NOT NULL,
+  fuente VARCHAR(80) NOT NULL,
+  actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
 CREATE TABLE calendario_cultivo (
   id_evento BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   id_finca BIGINT UNSIGNED NOT NULL,
