@@ -47,8 +47,8 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
   quickOpenSaleModal = false,
   quickOpenExpenseModal = false
 }) => {
-  // Estados de navegación interna (subpestañas) y visibilidad de modales
-  const [subTab, setSubTab] = useState<'ventas_caja' | 'historial_ventas' | 'historial_gastos' | 'clientes'>('ventas_caja');
+  // Estados de navegación interna (3 secciones claras sin redundancia) y visibilidad de modales
+  const [subTab, setSubTab] = useState<'ventas' | 'gastos' | 'clientes'>('ventas');
   const [showSaleModal, setShowSaleModal] = useState(quickOpenSaleModal);
   const [showExpenseModal, setShowExpenseModal] = useState(quickOpenExpenseModal);
   const [showAddClienteModal, setShowAddClienteModal] = useState(false);
@@ -350,306 +350,425 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
     setTelClienteNew('');
   };
 
+  const totalPendienteCobro = useMemo(
+    () =>
+      ventas
+        .filter((v) => v.estadoVenta !== 'anulada' && !v.pagado)
+        .reduce((acc, v) => acc + (v.totalVenta || 0), 0),
+    [ventas]
+  );
+
+  const metodoPagoLabel = (metodo: MetodoPago) =>
+    metodo === 'transferencia'
+      ? 'Transferencia'
+      : metodo === 'fiado_credito'
+        ? 'Fiado (por cobrar)'
+        : 'Efectivo';
+
+  const tipoClienteLabel = (tipo: Cliente['tipoCliente']) =>
+    tipo === 'cooperativa'
+      ? 'Cooperativa'
+      : tipo === 'intermediario'
+        ? 'Intermediario'
+        : tipo === 'empresa_chocolate'
+          ? 'Empresa chocolatera'
+          : 'Particular';
+
   // Texto descriptivo leído por el botón de ayuda por voz del módulo
-  const cajaAudioReadout = `Módulo de ventas y caja diaria. El saldo actual de tu caja es de ${saldoNetoCaja} pesos, con un total de ingresos por ${ingresosCaja} pesos y egresos por ${egresosCaja} pesos. Al registrar una venta, el valor se suma automáticamente a la caja.`;
+  const cajaAudioReadout = `Módulo de ventas y caja diaria. Te queda libre en caja ${saldoNetoCaja} pesos. Han entrado ${ingresosCaja} pesos por ventas y han salido ${egresosCaja} pesos en gastos. Usa el botón verde grande para registrar una venta o el botón rojo grande para anotar un gasto.`;
 
   return (
-    <div className="space-y-8 pb-12 animate-fadeIn">
+    <div className="space-y-6 pb-12 animate-fadeIn">
       
-      {/* Top Header */}
-      <div className="bg-gradient-to-r from-lime-950 via-emerald-950 to-stone-950 border-4 border-lime-700 text-white p-6 rounded-3xl shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="bg-lime-400 text-lime-950 font-black text-xs px-2.5 py-0.5 rounded-full uppercase">
-              DINERO Y VENTAS
-            </span>
-            <span className="text-lime-200 text-xs font-bold">Tablas: Clientes, Ventas y Caja Diario</span>
-          </div>
-          <h2 className="text-3xl font-black font-serif text-lime-100 flex items-center gap-2">
-            <Wallet className="w-8 h-8 text-lime-300" />
+      {/* 1. ENCABEZADO SIMPLE Y CLARO (SIN JERGA TÉCNICA) */}
+      <div className="bg-gradient-to-r from-[#1F2E1A] via-[#1C3322] to-[#2C1A11] border-4 border-emerald-700/90 text-white p-5 sm:p-6 rounded-3xl shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <span className="inline-block bg-amber-400 text-[#1C0D02] font-black text-xs px-3 py-0.5 rounded-full uppercase tracking-wide">
+            Tu dinero y ventas
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-black font-serif text-amber-50 flex items-center gap-2.5">
+            <Wallet className="w-7 h-7 sm:w-8 sm:h-8 text-emerald-300 shrink-0" />
             Ventas y Caja Diaria
           </h2>
-          <p className="text-lime-200 text-sm mt-1">
-            Registra la venta a cooperativas o compradores y observa el reflejo automático inmediato en el dinero del día.
+          <p className="text-emerald-100/90 text-sm sm:text-base max-w-2xl">
+            Anota tus ventas de cacao y los gastos de la finca para saber cuánta plata te queda libre.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <VoiceHelpButton
-            textToRead={cajaAudioReadout}
-            size="md"
-          />
-          <button
-            type="button"
-            onClick={() => setShowSaleModal(true)}
-            className="px-5 py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-emerald-950 font-black text-base flex items-center gap-2 shadow-xl border-2 border-emerald-200 cursor-pointer"
-          >
-            <TrendingUp className="w-6 h-6 stroke-[3]" />
-            <span>+ Registrar Venta</span>
-          </button>
-        </div>
+        <VoiceHelpButton
+          textToRead={cajaAudioReadout}
+          label="Escuchar ayuda"
+          size="md"
+          className="shrink-0"
+        />
       </div>
 
-      {/* METRICAS DE CAJA Y BALANCE DEL DÍA */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-        {/* Ingresos Total */}
-        <div className="bg-emerald-50 border-4 border-emerald-600 p-6 rounded-3xl shadow-md flex items-center justify-between">
-          <div>
-            <span className="text-xs font-black text-emerald-900 uppercase">Total Ingresos (+ Ventas)</span>
-            <h3 className="text-3xl font-black text-emerald-950 mt-1">{formatCOP(ingresosCaja)}</h3>
-            <span className="text-xs font-bold text-emerald-800">Entradas por ventas de cacao</span>
+      {/* 2. DOS ACCIONES PRINCIPALES GRANDES Y JUNTAS (LO PRIMERO QUE NECESITA EL CAMPESINO) */}
+      <section aria-label="Acciones principales de ventas y gastos" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button
+          type="button"
+          onClick={() => setShowSaleModal(true)}
+          className="w-full p-5 sm:p-6 rounded-3xl bg-gradient-to-b from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 active:scale-[0.99] text-white border-4 border-emerald-900 shadow-lg transition-all cursor-pointer text-left flex items-center gap-4"
+        >
+          <div className="w-14 h-14 rounded-2xl bg-white/20 border-2 border-white/30 flex items-center justify-center shrink-0">
+            <TrendingUp className="w-8 h-8 text-white stroke-[2.5]" />
           </div>
-          <div className="p-3 bg-emerald-200 rounded-2xl border-2 border-emerald-400 text-emerald-950">
-            <ArrowUpRight className="w-8 h-8" />
+          <div className="min-w-0">
+            <span className="block text-xl sm:text-2xl font-black leading-tight">
+              Registrar venta de cacao
+            </span>
+            <span className="block text-xs sm:text-sm text-emerald-100 font-semibold mt-1">
+              Anota kilos vendidos y suma la plata a tu caja
+            </span>
           </div>
-        </div>
-
-        {/* Egresos Total */}
-        <div className="bg-rose-50 border-4 border-rose-600 p-6 rounded-3xl shadow-md flex items-center justify-between">
-          <div>
-            <span className="text-xs font-black text-rose-900 uppercase">Total Egresos (- Gastos)</span>
-            <h3 className="text-3xl font-black text-rose-950 mt-1">{formatCOP(egresosCaja)}</h3>
-            <span className="text-xs font-bold text-rose-800">Pagos de jornales, abonos, fletes</span>
-          </div>
-          <div className="p-3 bg-rose-200 rounded-2xl border-2 border-rose-400 text-rose-950">
-            <ArrowDownRight className="w-8 h-8" />
-          </div>
-        </div>
-
-      </div>
-
-      {/* SECTOR DE ACCIONES RÁPIDAS Y NAVEGACIÓN SECUNDARIA */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-white border-3 border-stone-300 p-4 rounded-2xl">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setSubTab('ventas_caja')}
-            className={`px-4 py-2 rounded-xl font-extrabold text-sm border-2 cursor-pointer transition-all ${
-              subTab === 'ventas_caja'
-                ? 'bg-lime-800 text-white border-lime-950 shadow-md'
-                : 'bg-stone-100 text-stone-700 border-stone-300 hover:bg-stone-200'
-            }`}
-          >
-            💰 Movimientos de Caja y Ventas
-          </button>
-          <button
-            onClick={() => setSubTab('historial_ventas')}
-            className={`px-4 py-2 rounded-xl font-extrabold text-sm border-2 cursor-pointer transition-all ${
-              subTab === 'historial_ventas'
-                ? 'bg-lime-800 text-white border-lime-950 shadow-md'
-                : 'bg-stone-100 text-stone-700 border-stone-300 hover:bg-stone-200'
-            }`}
-          >
-            📋 Historial de Ventas ({ventas.length})
-          </button>
-          <button
-            onClick={() => setSubTab('historial_gastos')}
-            className={`px-4 py-2 rounded-xl font-extrabold text-sm border-2 cursor-pointer transition-all ${
-              subTab === 'historial_gastos'
-                ? 'bg-rose-800 text-white border-rose-950 shadow-md'
-                : 'bg-stone-100 text-stone-700 border-stone-300 hover:bg-stone-200'
-            }`}
-          >
-            💸 Historial de Gastos ({gastosRegistrados.length})
-          </button>
-          <button
-            onClick={() => setSubTab('clientes')}
-            className={`px-4 py-2 rounded-xl font-extrabold text-sm border-2 cursor-pointer transition-all ${
-              subTab === 'clientes'
-                ? 'bg-lime-800 text-white border-lime-950 shadow-md'
-                : 'bg-stone-100 text-stone-700 border-stone-300 hover:bg-stone-200'
-            }`}
-          >
-            👥 Directorio de Clientes ({clientes.length})
-          </button>
-        </div>
+        </button>
 
         <button
           type="button"
           onClick={() => setShowExpenseModal(true)}
-          className="px-4 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-black text-sm flex items-center gap-1.5 shadow-md border border-rose-900 cursor-pointer"
+          className="w-full p-5 sm:p-6 rounded-3xl bg-gradient-to-b from-rose-700 to-rose-800 hover:from-rose-600 hover:to-rose-700 active:scale-[0.99] text-white border-4 border-rose-950 shadow-lg transition-all cursor-pointer text-left flex items-center gap-4"
         >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>- Registrar Gasto (Jornal/Insumos)</span>
+          <div className="w-14 h-14 rounded-2xl bg-white/20 border-2 border-white/30 flex items-center justify-center shrink-0">
+            <ArrowDownRight className="w-8 h-8 text-white stroke-[2.5]" />
+          </div>
+          <div className="min-w-0">
+            <span className="block text-xl sm:text-2xl font-black leading-tight">
+              Anotar un gasto
+            </span>
+            <span className="block text-xs sm:text-sm text-rose-100 font-semibold mt-1">
+              Pago de jornales, abonos, transporte o herramientas
+            </span>
+          </div>
+        </button>
+      </section>
+
+      {/* 3. RESUMEN CLARO DEL DINERO EN 3 TARJETAS (LO QUE QUEDA, LO QUE ENTRÓ, LO QUE SALIÓ) */}
+      <section aria-label="Resumen de tu dinero" className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Saldo libre en caja (dato más importante) */}
+        <div className="bg-[#FFFDF8] border-4 border-amber-500 p-5 rounded-3xl shadow-md flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-xs font-black text-amber-900 uppercase tracking-wide">
+              Te queda en caja
+            </span>
+            <h3 className={`text-2xl sm:text-3xl font-black mt-1 break-words ${saldoNetoCaja >= 0 ? 'text-[#2C1A11]' : 'text-rose-800'}`}>
+              {formatCOP(saldoNetoCaja)}
+            </h3>
+            <span className="block text-xs font-bold text-stone-600 mt-1">
+              {totalPendienteCobro > 0
+                ? `Además te deben ${formatCOP(totalPendienteCobro)} fiado`
+                : 'Dinero libre después de gastos'}
+            </span>
+          </div>
+          <div className="p-3 bg-amber-200 rounded-2xl border-2 border-amber-400 text-amber-950 shrink-0">
+            <Wallet className="w-7 h-7" />
+          </div>
+        </div>
+
+        {/* Plata que entró */}
+        <div className="bg-emerald-50 border-4 border-emerald-600 p-5 rounded-3xl shadow-md flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-xs font-black text-emerald-900 uppercase tracking-wide">
+              Plata que entró
+            </span>
+            <h3 className="text-2xl sm:text-3xl font-black text-emerald-950 mt-1 break-words">
+              {formatCOP(ingresosCaja)}
+            </h3>
+            <span className="block text-xs font-bold text-emerald-800 mt-1">
+              Ventas cobradas de cacao
+            </span>
+          </div>
+          <div className="p-3 bg-emerald-200 rounded-2xl border-2 border-emerald-400 text-emerald-950 shrink-0">
+            <ArrowUpRight className="w-7 h-7" />
+          </div>
+        </div>
+
+        {/* Plata que salió */}
+        <div className="bg-rose-50 border-4 border-rose-600 p-5 rounded-3xl shadow-md flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-xs font-black text-rose-900 uppercase tracking-wide">
+              Plata que salió
+            </span>
+            <h3 className="text-2xl sm:text-3xl font-black text-rose-950 mt-1 break-words">
+              {formatCOP(egresosCaja)}
+            </h3>
+            <span className="block text-xs font-bold text-rose-800 mt-1">
+              Jornales, abonos y fletes
+            </span>
+          </div>
+          <div className="p-3 bg-rose-200 rounded-2xl border-2 border-rose-400 text-rose-950 shrink-0">
+            <ArrowDownRight className="w-7 h-7" />
+          </div>
+        </div>
+      </section>
+
+      {/* 4. NAVEGACIÓN DE CONSULTA EN 3 BOTONES GRANDES Y SIN DUPLICADOS */}
+      <div
+        role="tablist"
+        aria-label="Listas de ventas, gastos y compradores"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#FAF6F0]/95 border-2 border-[#E6DDD0] p-2.5 rounded-3xl shadow-md"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'ventas'}
+          onClick={() => setSubTab('ventas')}
+          className={`px-4 py-3.5 rounded-2xl font-black text-base flex items-center justify-center gap-2.5 border-2 cursor-pointer transition-all ${
+            subTab === 'ventas'
+              ? 'bg-[#005F3C] text-white border-emerald-950 shadow-md'
+              : 'bg-white text-stone-800 border-stone-300 hover:bg-stone-100'
+          }`}
+        >
+          <TrendingUp className="w-5 h-5 shrink-0" />
+          <span>Ventas realizadas</span>
+          <span className={`px-2 py-0.5 rounded-full text-xs font-black ${subTab === 'ventas' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-900'}`}>
+            {ventas.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'gastos'}
+          onClick={() => setSubTab('gastos')}
+          className={`px-4 py-3.5 rounded-2xl font-black text-base flex items-center justify-center gap-2.5 border-2 cursor-pointer transition-all ${
+            subTab === 'gastos'
+              ? 'bg-rose-800 text-white border-rose-950 shadow-md'
+              : 'bg-white text-stone-800 border-stone-300 hover:bg-stone-100'
+          }`}
+        >
+          <ArrowDownRight className="w-5 h-5 shrink-0" />
+          <span>Gastos anotados</span>
+          <span className={`px-2 py-0.5 rounded-full text-xs font-black ${subTab === 'gastos' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-900'}`}>
+            {gastosRegistrados.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'clientes'}
+          onClick={() => setSubTab('clientes')}
+          className={`px-4 py-3.5 rounded-2xl font-black text-base flex items-center justify-center gap-2.5 border-2 cursor-pointer transition-all ${
+            subTab === 'clientes'
+              ? 'bg-[#2C1A11] text-amber-50 border-stone-950 shadow-md'
+              : 'bg-white text-stone-800 border-stone-300 hover:bg-stone-100'
+          }`}
+        >
+          <Users className="w-5 h-5 shrink-0" />
+          <span>Mis compradores</span>
+          <span className={`px-2 py-0.5 rounded-full text-xs font-black ${subTab === 'clientes' ? 'bg-amber-400 text-[#1C0D02]' : 'bg-amber-100 text-amber-900'}`}>
+            {clientes.length}
+          </span>
         </button>
       </div>
 
-      {/* CONTENIDO PRINCIPAL SEGÚN SUBTAB */}
-      {subTab === 'ventas_caja' || subTab === 'historial_ventas' ? (
-        <div className="grid grid-cols-1 gap-6">
-          
-          {/* TABLA DE VENTAS REALIZADAS */}
-          <div className="bg-white border-3 border-stone-300 rounded-3xl p-6 shadow-md space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-stone-200 pb-3">
-              <h3 className="text-xl font-black text-stone-900 flex items-center gap-2">
-                <TrendingUp className="w-6 h-6 text-emerald-600" />
-                {subTab === 'historial_ventas' ? 'Historial de Ventas' : 'Ventas de Cacao Registradas'}
+      {/* 5. CONTENIDO PRINCIPAL SEGÚN LA PESTAÑA ACTIVA */}
+      {subTab === 'ventas' ? (
+        <div className="bg-white border-3 border-stone-300 rounded-3xl p-5 sm:p-6 shadow-md space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-stone-200 pb-4">
+            <div>
+              <h3 className="text-xl sm:text-2xl font-black text-stone-900 flex items-center gap-2">
+                <TrendingUp className="w-6 h-6 text-emerald-700" />
+                Ventas de Cacao Registradas
               </h3>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openSalesHistoryPrintWindow({ ventas, clientes, fincas, currentUserName })}
-                  disabled={ventas.length === 0}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-stone-300 disabled:text-stone-500 text-white text-xs sm:text-sm font-black shadow-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>Descargar PDF</span>
-                </button>
-                <VoiceHelpButton
-                  textToRead="Lista de ventas realizadas. Muestra a qué cliente se vendió, el valor recibido y permite descargar todo el historial en PDF."
-                  size="sm"
-                />
-              </div>
+              <p className="text-xs sm:text-sm text-stone-600 font-semibold mt-0.5">
+                Toca "Ver recibo" o "Factura PDF" en cualquier venta para imprimirla o guardarla.
+              </p>
             </div>
-
-            <div className="space-y-3">
-              {ventas.length === 0 && (
-                <div className="p-4 rounded-2xl border-2 border-dashed border-stone-300 text-center text-sm text-stone-600 font-semibold bg-stone-50">
-                  Todavía no hay ventas registradas. Usa “Registrar Venta” para empezar a sumar dinero a la caja.
-                </div>
-              )}
-              {ventas.map((v) => {
-                const cliente = clientes.find(c => c.id === v.clienteId);
-                const clienteVisible = cliente?.nombre || v.clienteNombre || 'Cliente';
-                const finca = fincas.find(f => f.id === v.fincaId);
-
-                const esDirecta = Boolean(v.ventaDirecta) || Boolean(v.notas && /venta directa/i.test(v.notas));
-
-                return (
-                  <div key={v.id} className="p-4 bg-emerald-50/70 rounded-2xl border-2 border-emerald-300 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs font-black text-emerald-800 bg-emerald-200 px-2 py-0.5 rounded">
-                            {v.comprobanteNumero || 'VENTA'}
-                          </span>
-                          <span
-                            className={`text-[11px] font-black px-2 py-0.5 rounded ${
-                              esDirecta
-                                ? 'bg-amber-200 text-amber-950'
-                                : 'bg-stone-200 text-stone-800'
-                            }`}
-                          >
-                            {esDirecta ? 'Directo de la elba' : 'De bodega'}
-                          </span>
-                          <span
-                            className={`text-[11px] font-black px-2 py-0.5 rounded ${
-                              v.pagado
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-rose-600 text-white'
-                            }`}
-                          >
-                            {v.pagado ? 'Pagada' : 'Pendiente (fiado)'}
-                          </span>
-                        </div>
-                        <h4 className="text-lg font-black text-stone-900 mt-1">{clienteVisible}</h4>
-                        <p className="text-xs font-bold text-stone-600">
-                          Finca: {finca?.nombre || 'General'} | Fecha: {v.fecha}
-                        </p>
-                      </div>
-
-                      <div className="text-right">
-                        <span className="text-xl font-black text-emerald-950 block">{formatCOP(v.totalVenta)}</span>
-                        <span className="text-xs font-bold text-emerald-800 bg-white px-2 py-0.5 rounded border border-emerald-300">
-                          {v.kilosVendidos} Kg @ {formatCOP(v.precioPorKg)}/Kg · {v.estadoCalidad === 'mal_estado' ? 'Mal estado' : 'Buen estado'}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-emerald-200 text-xs font-bold text-stone-700">
-                      <span>Método: {v.metodoPago.toUpperCase()}</span>
-                      <div className="flex gap-3">
-                        <button
-                          onClick={() => setPrintedVentaTicket(v)}
-                          className="text-emerald-800 underline hover:text-emerald-950 flex items-center gap-1 cursor-pointer font-black"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          Ver Ticket
-                        </button>
-                        <button
-                          onClick={() => setInvoiceVenta(v)}
-                          className="text-lime-800 underline hover:text-lime-950 flex items-center gap-1 cursor-pointer font-black"
-                        >
-                          <DollarSign className="w-3.5 h-3.5" />
-                          Factura PDF
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openSalesHistoryPrintWindow({ ventas, clientes, fincas, currentUserName })}
+                disabled={ventas.length === 0}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-stone-300 disabled:text-stone-500 text-white text-sm font-black shadow-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Descargar PDF</span>
+              </button>
+              <VoiceHelpButton
+                textToRead="Lista de ventas realizadas. Muestra a quién vendiste, cuánto te pagaron y botones para ver el recibo o descargar el historial en PDF."
+                size="sm"
+              />
             </div>
           </div>
 
+          <div className="space-y-3.5">
+            {ventas.length === 0 && (
+              <div className="p-6 rounded-2xl border-2 border-dashed border-stone-300 text-center space-y-3 bg-stone-50">
+                <p className="text-base text-stone-700 font-bold">
+                  Todavía no has anotado ninguna venta.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowSaleModal(true)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm cursor-pointer shadow-sm"
+                >
+                  <TrendingUp className="w-4 h-4" />
+                  Registrar mi primera venta
+                </button>
+              </div>
+            )}
+            {ventas.map((v) => {
+              const cliente = clientes.find(c => c.id === v.clienteId);
+              const clienteVisible = cliente?.nombre || v.clienteNombre || 'Cliente';
+              const finca = fincas.find(f => f.id === v.fincaId);
+              const esDirecta = Boolean(v.ventaDirecta) || Boolean(v.notas && /venta directa/i.test(v.notas));
+
+              return (
+                <article
+                  key={v.id}
+                  className={`p-4 sm:p-5 rounded-2xl border-2 border-l-8 space-y-3 transition-colors ${
+                    v.pagado
+                      ? 'bg-emerald-50/60 border-emerald-200 border-l-emerald-600'
+                      : 'bg-amber-50/70 border-amber-300 border-l-rose-600'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`text-xs font-black px-2.5 py-1 rounded-lg ${
+                            v.pagado
+                              ? 'bg-emerald-700 text-white'
+                              : 'bg-rose-600 text-white'
+                          }`}
+                        >
+                          {v.pagado ? 'Pagada' : 'Fiado · Por cobrar'}
+                        </span>
+                        <span
+                          className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
+                            esDirecta
+                              ? 'bg-amber-200 text-amber-950'
+                              : 'bg-stone-200 text-stone-800'
+                          }`}
+                        >
+                          {esDirecta ? 'Directo de la elba' : 'De bodega'}
+                        </span>
+                        <span className="text-xs font-bold text-stone-600 bg-white px-2.5 py-1 rounded-lg border border-stone-200">
+                          {v.comprobanteNumero || 'VENTA'}
+                        </span>
+                      </div>
+                      <h4 className="text-xl font-black text-stone-900 break-words">{clienteVisible}</h4>
+                      <p className="text-sm font-semibold text-stone-600">
+                        Finca: <strong className="text-stone-800">{finca?.nombre || 'General'}</strong> · Fecha: <strong className="text-stone-800">{v.fecha}</strong>
+                      </p>
+                    </div>
+
+                    <div className="sm:text-right shrink-0">
+                      <span className="text-2xl sm:text-3xl font-black text-emerald-950 block leading-tight">
+                        {formatCOP(v.totalVenta)}
+                      </span>
+                      <span className="inline-block mt-1 text-xs sm:text-sm font-bold text-emerald-900 bg-white px-2.5 py-1 rounded-lg border border-emerald-300">
+                        {v.kilosVendidos} Kg × {formatCOP(v.precioPorKg)}/Kg · {v.estadoCalidad === 'mal_estado' ? 'Mal estado' : 'Buen estado'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t border-black/10">
+                    <span className="text-sm font-bold text-stone-700">
+                      Forma de pago: <strong className="text-stone-900">{metodoPagoLabel(v.metodoPago)}</strong>
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPrintedVentaTicket(v)}
+                        className="px-3.5 py-2 rounded-xl bg-white hover:bg-stone-100 text-emerald-900 border-2 border-emerald-400 text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                      >
+                        <Printer className="w-4 h-4" />
+                        Ver recibo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInvoiceVenta(v)}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                      >
+                        <DollarSign className="w-4 h-4" />
+                        Factura PDF
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </div>
-      ) : subTab === 'historial_gastos' ? (
-        /* HISTORIAL DE GASTOS / EGRESOS */
-        <div className="bg-white border-3 border-stone-300 rounded-3xl p-6 shadow-md space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-stone-200 pb-3">
+      ) : subTab === 'gastos' ? (
+        /* GASTOS ANOTADOS */
+        <div className="bg-white border-3 border-stone-300 rounded-3xl p-5 sm:p-6 shadow-md space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-stone-200 pb-4">
             <div>
-              <h3 className="text-xl font-black text-stone-900 flex items-center gap-2">
+              <h3 className="text-xl sm:text-2xl font-black text-stone-900 flex items-center gap-2">
                 <ArrowDownRight className="w-6 h-6 text-rose-600" />
-                Historial de Gastos ({gastosRegistrados.length})
+                Gastos Anotados ({gastosRegistrados.length})
               </h3>
-              <p className="text-xs font-semibold text-stone-500">
-                Detalle de pagos de jornales, insumos, fletes y otros egresos registrados.
+              <p className="text-xs sm:text-sm font-semibold text-stone-600 mt-0.5">
+                Pagos de jornales, abonos, transporte y herramientas de tu finca.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => openExpensesPrintWindow(gastosRegistrados, egresosCaja)}
-                className="px-4 py-2 rounded-xl bg-rose-800 hover:bg-rose-900 text-white text-xs sm:text-sm font-black flex items-center gap-2 shadow-sm cursor-pointer"
+                disabled={gastosRegistrados.length === 0}
+                className="px-4 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-900 disabled:bg-stone-300 disabled:text-stone-500 text-white text-sm font-black flex items-center gap-2 shadow-sm cursor-pointer disabled:cursor-not-allowed"
               >
                 <Printer className="w-4 h-4" />
-                Imprimir Gastos
+                Imprimir gastos
               </button>
               <VoiceHelpButton
-                textToRead={`Historial de gastos. Tienes ${gastosRegistrados.length} gastos registrados por un total de ${egresosCaja} pesos.`}
+                textToRead={`Gastos anotados. Tienes ${gastosRegistrados.length} gastos registrados por un total de ${egresosCaja} pesos.`}
                 size="sm"
               />
             </div>
           </div>
 
           {gastosRegistrados.length === 0 ? (
-            <div className="p-5 rounded-2xl border-2 border-dashed border-stone-300 text-center text-sm text-stone-600 font-semibold bg-stone-50">
-              Todavía no hay gastos registrados. Usa “- Registrar Gasto (Jornal/Insumos)” para agregar uno.
+            <div className="p-6 rounded-2xl border-2 border-dashed border-stone-300 text-center space-y-3 bg-stone-50">
+              <p className="text-base text-stone-700 font-bold">
+                Todavía no tienes gastos anotados.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowExpenseModal(true)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-black text-sm cursor-pointer shadow-sm"
+              >
+                <ArrowDownRight className="w-4 h-4" />
+                Anotar mi primer gasto
+              </button>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[640px]">
+              <table className="w-full text-left border-collapse min-w-[600px]">
                 <thead>
                   <tr className="bg-rose-50 border-b-2 border-rose-200 text-rose-900 text-xs font-black uppercase">
-                    <th className="p-3">Fecha</th>
-                    <th className="p-3">Categoría</th>
-                    <th className="p-3">Concepto</th>
-                    <th className="p-3">Registrado por</th>
-                    <th className="p-3 text-right">Monto</th>
+                    <th className="p-3.5">Fecha</th>
+                    <th className="p-3.5">Tipo de gasto</th>
+                    <th className="p-3.5">Detalle</th>
+                    <th className="p-3.5 text-right">Valor pagado</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-200 text-sm font-bold text-stone-900">
+                <tbody className="divide-y divide-stone-200 text-sm sm:text-base font-bold text-stone-900">
                   {gastosRegistrados.map((gasto) => (
                     <tr key={gasto.id} className="hover:bg-rose-50/40">
-                      <td className="p-3 whitespace-nowrap">{gasto.fecha}</td>
-                      <td className="p-3">
+                      <td className="p-3.5 whitespace-nowrap">{gasto.fecha}</td>
+                      <td className="p-3.5">
                         <span className="px-2.5 py-1 rounded-xl text-xs font-black bg-rose-100 text-rose-900 border border-rose-300">
                           {CATEGORIA_GASTO_LABELS[gasto.categoria] || gasto.categoria}
                         </span>
                       </td>
-                      <td className="p-3">{gasto.concepto}</td>
-                      <td className="p-3 text-stone-600">{gasto.registradoPor}</td>
-                      <td className="p-3 text-right font-black text-rose-800 whitespace-nowrap">
+                      <td className="p-3.5">{gasto.concepto}</td>
+                      <td className="p-3.5 text-right font-black text-rose-800 whitespace-nowrap">
                         -{formatCOP(gasto.monto)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
-                  <tr className="bg-rose-50 border-t-2 border-rose-300 text-sm font-black">
-                    <td colSpan={4} className="p-3 text-rose-950 uppercase">
-                      Total Egresos ({gastosRegistrados.length} registro(s))
+                  <tr className="bg-rose-50 border-t-2 border-rose-300 text-sm sm:text-base font-black">
+                    <td colSpan={3} className="p-3.5 text-rose-950 uppercase">
+                      Total gastos ({gastosRegistrados.length})
                     </td>
-                    <td className="p-3 text-right text-rose-800 whitespace-nowrap">
+                    <td className="p-3.5 text-right text-rose-800 whitespace-nowrap">
                       -{formatCOP(egresosCaja)}
                     </td>
                   </tr>
@@ -659,41 +778,61 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
           )}
         </div>
       ) : (
-        /* DIRECTORIO DE CLIENTES */
-        <div className="bg-white border-3 border-stone-300 rounded-3xl p-6 shadow-md space-y-4">
-          <div className="flex items-center justify-between border-b-2 border-stone-200 pb-3">
+        /* MIS COMPRADORES */
+        <div className="bg-white border-3 border-stone-300 rounded-3xl p-5 sm:p-6 shadow-md space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-stone-200 pb-4">
             <div>
-              <h3 className="text-2xl font-black text-stone-900 flex items-center gap-2">
-                <Users className="w-7 h-7 text-lime-800" />
-                Clientes y Compradores de Cacao
+              <h3 className="text-xl sm:text-2xl font-black text-stone-900 flex items-center gap-2">
+                <Users className="w-6 h-6 text-[#2C1A11]" />
+                Mis Compradores de Cacao
               </h3>
-              <p className="text-xs text-stone-600 font-bold">
-                Cooperativas, intermediarios y compradores frecuentes.
+              <p className="text-xs sm:text-sm text-stone-600 font-semibold mt-0.5">
+                Guarda aquí cooperativas o compradores frecuentes para elegirlos rápido al vender.
               </p>
             </div>
 
             <button
+              type="button"
               onClick={() => setShowAddClienteModal(true)}
-              className="px-4 py-2.5 rounded-2xl bg-lime-700 hover:bg-lime-600 text-white font-black text-sm flex items-center gap-1.5 cursor-pointer shadow-md"
+              className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
-              + Agregar Cliente
+              <span>Agregar comprador</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {clientes.map((c) => (
-              <div key={c.id} className="p-4 rounded-2xl bg-stone-50 border-2 border-stone-300 space-y-2">
-                <span className="bg-amber-100 text-amber-900 text-xs font-black px-2 py-0.5 rounded uppercase">
-                  {c.tipoCliente}
-                </span>
-                <h4 className="text-lg font-black text-stone-900">{c.nombre}</h4>
-                <p className="text-xs text-stone-600 font-semibold">NIT/CC: {c.documento}</p>
-                <p className="text-xs text-stone-600 font-semibold">📞 Tel: {c.telefono}</p>
-                <p className="text-xs text-stone-600 font-semibold">📍 {c.municipio}</p>
-              </div>
-            ))}
-          </div>
+          {clientes.length === 0 ? (
+            <div className="p-6 rounded-2xl border-2 border-dashed border-stone-300 text-center space-y-3 bg-stone-50">
+              <p className="text-base text-stone-700 font-bold">
+                Todavía no tienes compradores guardados.
+              </p>
+              <p className="text-sm text-stone-600">
+                Agrégales su nombre y teléfono para no tener que escribirlos cada vez que vendas cacao.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowAddClienteModal(true)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm cursor-pointer shadow-sm"
+              >
+                <Plus className="w-4 h-4 stroke-[3]" />
+                Agregar primer comprador
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {clientes.map((c) => (
+                <div key={c.id} className="p-4 rounded-2xl bg-[#FAF6F0] border-2 border-stone-300 space-y-2">
+                  <span className="inline-block bg-amber-200 text-amber-950 text-xs font-black px-2.5 py-0.5 rounded-lg">
+                    {tipoClienteLabel(c.tipoCliente)}
+                  </span>
+                  <h4 className="text-lg font-black text-stone-900">{c.nombre}</h4>
+                  <p className="text-sm text-stone-700 font-semibold">Documento: {c.documento}</p>
+                  <p className="text-sm text-stone-700 font-semibold">Teléfono: {c.telefono}</p>
+                  <p className="text-sm text-stone-700 font-semibold">Lugar: {c.municipio}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

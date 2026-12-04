@@ -4,14 +4,14 @@
  * cambiar la velocidad de voz, silenciar el audio y desplegar instrucciones de uso.
  */
 import React, { useState, useEffect } from 'react';
-import { Volume2, VolumeX, Square, FastForward, Info, Gauge, Pause } from 'lucide-react';
+import { Volume2, VolumeX, Square, FastForward, Info, Gauge, Pause, AudioLines } from 'lucide-react';
 import { voiceAssistant } from '../services/voiceAssistant';
 
 // Propiedades que indican el título y el texto descriptivo de la pantalla activa
 interface VoiceAssistantBarProps {
   currentScreenTitle: string;
   screenTextToRead: string;
-  variant?: 'bar' | 'inline-light';
+  variant?: 'bar' | 'inline-light' | 'floating-pills';
 }
 
 export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
@@ -59,6 +59,67 @@ export const VoiceAssistantBar: React.FC<VoiceAssistantBarProps> = ({
     setSpeed(newSpeed);
     voiceAssistant.setRate(newSpeed);
   };
+
+  if (variant === 'floating-pills') {
+    return (
+      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <button
+          type="button"
+          onClick={handlePlayScreen}
+          className={`px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-bold flex items-center gap-2 border shadow-[0_6px_18px_-6px_rgba(28,13,2,0.45)] transition-all cursor-pointer whitespace-nowrap ${
+            isSpeaking
+              ? 'bg-[#F8D07E] text-[#1E0F05] border-[#D89432] ring-2 ring-[#F8D07E]/60'
+              : 'bg-[#FFF3DC]/95 hover:bg-white text-[#241208] border-[#E4C590]'
+          }`}
+        >
+          <Volume2 className="w-4 h-4 text-[#241208] shrink-0" />
+          <span>Escuchar pantalla</span>
+        </button>
+
+        {isSpeaking && (
+          <button
+            type="button"
+            onClick={handleStop}
+            title="Detener lectura de voz"
+            className="px-3.5 py-2 rounded-full bg-rose-700 hover:bg-rose-600 text-white border border-rose-400/50 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-md transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+            <span>Detener</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={handleChangeSpeed}
+          title="Cambiar velocidad de lectura"
+          className="px-3.5 sm:px-4 py-2 rounded-full bg-[#FFF3DC]/95 hover:bg-white text-[#241208] border border-[#E4C590] text-xs sm:text-sm font-bold flex items-center gap-2 shadow-[0_6px_18px_-6px_rgba(28,13,2,0.45)] transition-all cursor-pointer whitespace-nowrap"
+        >
+          <AudioLines className="w-4 h-4 text-[#241208] shrink-0" />
+          <span>{speed < 1.0 ? 'Voz lenta' : 'Voz normal'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleToggleMute}
+          title={isMuted ? 'Activar sonido del asistente' : 'Silenciar sonido del asistente'}
+          aria-label={isMuted ? 'Sonido silenciado, activar' : 'Sonido activo, silenciar'}
+          className={`relative w-9 h-9 rounded-full border shadow-[0_6px_18px_-6px_rgba(28,13,2,0.45)] flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+            isMuted
+              ? 'bg-rose-900/95 text-rose-100 border-rose-400/60 hover:bg-rose-800'
+              : 'bg-[#FFF3DC]/95 hover:bg-white text-[#241208] border-[#E4C590]'
+          }`}
+        >
+          {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          <span
+            aria-hidden="true"
+            className={`absolute bottom-1 right-1 w-2 h-2 rounded-full ${
+              isMuted ? 'bg-rose-400' : 'bg-emerald-600'
+            }`}
+          />
+        </button>
+      </div>
+    );
+  }
 
   if (variant === 'inline-light') {
     return (

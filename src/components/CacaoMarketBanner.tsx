@@ -213,13 +213,13 @@ export const CacaoMarketBanner: React.FC<CacaoMarketBannerProps> = ({
   return (
     <section
       aria-label="Pronóstico diario del precio del cacao"
-      className={`rounded-3xl border-4 p-5 shadow-md transition-colors ${theme.container}`}
+      className={`rounded-3xl border-2 p-4 sm:p-5 shadow-[0_8px_22px_-10px_rgba(28,13,2,0.35)] transition-colors ${theme.container}`}
     >
       {/* Fila principal: señal clara a la izquierda, precio único a la derecha */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-4 min-w-0">
-          <div className={`p-3.5 rounded-2xl shadow-sm shrink-0 ${theme.iconBox}`}>
-            <StatusIcon className="w-8 h-8" />
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className={`p-3 rounded-2xl shadow-sm shrink-0 ${theme.iconBox}`}>
+            <StatusIcon className="w-7 h-7" />
           </div>
 
           <div className="space-y-1 min-w-0">
@@ -237,8 +237,8 @@ export const CacaoMarketBanner: React.FC<CacaoMarketBannerProps> = ({
               )}
             </div>
 
-            <h3 className="text-2xl sm:text-3xl font-black leading-tight">{forecast.titulo}</h3>
-            <p className="text-sm sm:text-base font-semibold leading-snug opacity-90 max-w-2xl">
+            <h3 className="text-xl sm:text-2xl font-black leading-tight">{forecast.titulo}</h3>
+            <p className="text-sm font-semibold leading-snug opacity-90 max-w-2xl">
               {mensajePrincipal}
             </p>
           </div>
@@ -247,7 +247,7 @@ export const CacaoMarketBanner: React.FC<CacaoMarketBannerProps> = ({
         {/* Un solo bloque numérico limpio: precio por kilo hoy */}
         {forecast.precioReferenciaKgCop !== null && (
           <div
-            className={`rounded-2xl border-2 px-5 py-3.5 shrink-0 md:text-right shadow-sm ${theme.priceCard}`}
+            className={`rounded-2xl border-2 px-4 py-3 shrink-0 md:text-right shadow-sm ${theme.priceCard}`}
           >
             <p className="text-[11px] font-black uppercase tracking-wider opacity-65">
               Precio aprox. hoy (seco)
