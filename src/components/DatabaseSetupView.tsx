@@ -35,7 +35,7 @@ export const DatabaseSetupView: React.FC = () => {
     {/* Guía paso a paso para poner en marcha MySQL y el servidor backend */}
     <div className="bg-white border-3 border-stone-200 rounded-3xl p-6 space-y-4">
       <h3 className="font-black text-xl text-stone-900 flex gap-2 items-center"><ShieldCheck className="w-6 h-6 text-sky-800" />Pasos para activar la base</h3>
-      <ol className="list-decimal ml-5 space-y-2 text-sm text-stone-700"><li>Crear la base ejecutando <code className="font-bold">database/schema_cacao_v2.sql</code> en MySQL.</li><li>Crear el backend con rutas de autenticación, fincas, inventario, cosechas, ventas y caja.</li><li>Configurar en <code className="font-bold">.env</code>: <code className="font-bold">VITE_API_URL=http://localhost:3001/api</code>.</li><li>Implementar en la API el endpoint <code className="font-bold">GET /health</code> y pulsar “Comprobar API”.</li><li>Migrar los datos de ejemplo y reemplazar progresivamente el almacenamiento local.</li></ol>
+      <ol className="list-decimal ml-5 space-y-2 text-sm text-stone-700"><li>Crear la base ejecutando <code className="font-bold">database/schema_appcacao_desde_cero.sql</code> en MySQL.</li><li>Crear el backend con rutas de autenticación, fincas, inventario, cosechas, ventas y caja.</li><li>Configurar en <code className="font-bold">.env</code>: <code className="font-bold">VITE_API_URL=http://localhost:3001/api</code>.</li><li>Implementar en la API el endpoint <code className="font-bold">GET /health</code> y pulsar “Comprobar API”.</li><li>Migrar los datos de ejemplo y reemplazar progresivamente el almacenamiento local.</li></ol>
     </div>
   </div>;
 };

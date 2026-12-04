@@ -234,20 +234,26 @@ async function syncMarketHistoryFromExternal(pool: mysql.Pool, factorLocal: numb
       fetchNyCocoaHistory()
     ]);
 
+    const placeholders: string[] = [];
+    const params: Array<string | number> = [];
     for (const point of nyHistory) {
       const trm = findTrmForDate(trmHistory, point.fecha);
       const precioRefKg = Math.round(((point.precioUsdTon * trm) / 1000) * factorLocal * 100) / 100;
+      placeholders.push('(?, ?, ?, ?, ?, ?)');
+      params.push(point.fecha, point.precioUsdTon, trm, factorLocal, precioRefKg, 'Bolsa NY (CC=F) + TRM Colombia');
+    }
+    if (placeholders.length > 0) {
       await pool.execute(
         `INSERT INTO mercado_cacao_historico
           (fecha, precio_bolsa_usd_ton, trm_cop, factor_local, precio_referencia_kg_cop, fuente)
-         VALUES (?, ?, ?, ?, ?, ?)
+         VALUES ${placeholders.join(', ')}
          ON DUPLICATE KEY UPDATE
           precio_bolsa_usd_ton = VALUES(precio_bolsa_usd_ton),
           trm_cop = VALUES(trm_cop),
           factor_local = VALUES(factor_local),
           precio_referencia_kg_cop = VALUES(precio_referencia_kg_cop),
           fuente = VALUES(fuente)`,
-        [point.fecha, point.precioUsdTon, trm, factorLocal, precioRefKg, 'Bolsa NY (CC=F) + TRM Colombia']
+        params
       );
     }
     return true;

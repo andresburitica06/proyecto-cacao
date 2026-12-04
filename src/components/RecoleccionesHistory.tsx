@@ -4,9 +4,10 @@
  * (buen estado y mal estado / menor calidad) y permite generar un reporte imprimible
  * con los totales consolidados.
  */
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo } from 'react';
 import { Printer } from 'lucide-react';
 import { Finca, Recoleccion, ZonaCultivo } from '../types';
+import { escapeHtml } from '../utils/format';
 import { VoiceHelpButton } from './VoiceHelpButton';
 
 /** Propiedades esperadas por el componente RecoleccionesHistory. */
@@ -15,16 +16,7 @@ interface RecoleccionesHistoryProps {
   zonas: ZonaCultivo[];
   recolecciones: Recoleccion[];
   fincaFilterLabel?: string;
-  onUpdateRecoleccion?: (id: string, changes: Partial<Omit<Recoleccion, 'id'>>) => void;
 }
-
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 export const RecoleccionesHistory: React.FC<RecoleccionesHistoryProps> = ({
   fincas,
@@ -32,7 +24,6 @@ export const RecoleccionesHistory: React.FC<RecoleccionesHistoryProps> = ({
   recolecciones,
   fincaFilterLabel = 'Todas las fincas'
 }) => {
-  const historialRef = useRef<HTMLDivElement | null>(null);
 
   // Solo registros listos para la venta, ordenados del más reciente al más antiguo
   const visibleHistory = useMemo(
@@ -180,7 +171,7 @@ export const RecoleccionesHistory: React.FC<RecoleccionesHistoryProps> = ({
   };
 
   return (
-    <div ref={historialRef} id="historial-recolecciones" className="bg-white border-2 border-stone-200 rounded-3xl p-5 shadow-sm space-y-4">
+    <div id="historial-recolecciones" className="bg-white border-2 border-stone-200 rounded-3xl p-5 shadow-sm space-y-4">
       {/* Encabezado del historial con botón de impresión y ayuda por voz */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

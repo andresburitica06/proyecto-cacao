@@ -131,19 +131,6 @@ export interface Recoleccion {
   notas?: string;
 }
 
-/** Seguimiento técnico de las etapas de fermentación y secado de una recolección. */
-export interface ProcesoCacao {
-  id: string;
-  recoleccionId: string;
-  fechaInicioFermentacion: string;
-  diasFermentacion: number; // ej: 5-7 días
-  volteosRealizados: number;
-  fechaInicioSecado?: string;
-  diasSecado?: number;
-  humedadPorcentajeActual?: number; // ideal ~7%
-  calidadFinal?: 'premium_exportacion' | 'standard' | 'pasilla';
-}
-
 /** Registro de existencias de cacao almacenado en bodega por tipo y calidad. */
 export interface ProductoInventario {
   id: string;
@@ -192,6 +179,7 @@ export interface Venta {
 /** Movimiento financiero de ingreso o egreso asociado a la caja de la finca. */
 export interface MovimientoCaja {
   id: string;
+  fincaId?: string;
   fecha: string;
   tipo: 'ingreso' | 'egreso';
   concepto: string;
@@ -199,13 +187,4 @@ export interface MovimientoCaja {
   categoria: 'venta_cacao' | CategoriaGasto;
   referenciaId?: string; // id de la venta si aplica
   registradoPor: string;
-}
-
-/** Preferencias del asistente de voz y opciones de accesibilidad visual. */
-export interface AjusteVozConfig {
-  activo: boolean;
-  velocidad: number; // 0.8 (lento) a 1.2 (rápido)
-  volumen: number;
-  reproducirAlCambiarPagina: boolean;
-  modoTexturaAltoContraste: boolean;
 }

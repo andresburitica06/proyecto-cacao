@@ -128,6 +128,7 @@ CREATE TABLE recolecciones (
   kilos_baba DECIMAL(12,2) NOT NULL,
   rendimiento_estimado_seco DECIMAL(12,2) NOT NULL,
   kilos_seco_obtenidos DECIMAL(12,2) NULL,
+  kilos_mal_estado DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   estado_proceso ENUM('baba', 'fermentacion', 'secado', 'seco_listo', 'merma_mal_estado') NOT NULL DEFAULT 'baba',
   tecnificada TINYINT(1) NOT NULL DEFAULT 0,
   jornales_utilizados DECIMAL(8,2) NOT NULL DEFAULT 0.00,
@@ -139,7 +140,7 @@ CREATE TABLE recolecciones (
   FOREIGN KEY (id_zona) REFERENCES zonas_cultivo(id_zona) ON DELETE SET NULL,
   FOREIGN KEY (id_usuario_registra) REFERENCES usuarios(id_usuario) ON DELETE SET NULL,
   CONSTRAINT ck_recoleccion_cantidades CHECK (
-    kilos_baba > 0 AND rendimiento_estimado_seco >= 0 AND jornales_utilizados >= 0
+    kilos_baba > 0 AND rendimiento_estimado_seco >= 0 AND kilos_mal_estado >= 0 AND jornales_utilizados >= 0
   )
 ) ENGINE=InnoDB;
 
@@ -344,6 +345,18 @@ CREATE TABLE recuperacion_password_otp (
   FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- Tabla `mercado_cacao_historico`: caché diario del futuro de cacao NY (CC=F),
+-- TRM oficial de Colombia y precio referencial en COP/kg para el semáforo de venta.
+CREATE TABLE mercado_cacao_historico (
+  fecha DATE PRIMARY KEY,
+  precio_bolsa_usd_ton DECIMAL(12,2) NOT NULL,
+  trm_cop DECIMAL(12,2) NOT NULL,
+  factor_local DECIMAL(6,4) NOT NULL DEFAULT 0.8500,
+  precio_referencia_kg_cop DECIMAL(12,2) NOT NULL,
+  fuente VARCHAR(80) NOT NULL,
+  actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
 -- ============================================================================
 -- 6. ÍNDICES DE RENDIMIENTO
 -- ============================================================================
@@ -412,6 +425,7 @@ SELECT
   r.kilos_baba,
   r.rendimiento_estimado_seco,
   r.kilos_seco_obtenidos,
+  r.kilos_mal_estado,
   r.estado_proceso,
   r.tecnificada,
   r.jornales_utilizados,

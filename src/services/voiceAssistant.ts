@@ -31,11 +31,6 @@ class VoiceAssistantService {
     }
   }
 
-  /** Indica si el navegador soporta síntesis de voz. */
-  public isSupported(): boolean {
-    return this.synth !== null;
-  }
-
   /** Devuelve si el asistente se encuentra silenciado. */
   public getMuted(): boolean {
     return this.isMuted;
@@ -134,36 +129,12 @@ class VoiceAssistantService {
     this.synth.speak(utterance);
   }
 
-  /** Pausa la lectura actual si está en curso. */
-  public pause() {
-    if (this.synth && this.synth.speaking) {
-      this.synth.pause();
-      this.notify(false, this.speakingText);
-    }
-  }
-
-  /** Reanuda la lectura si se encontraba en pausa. */
-  public resume() {
-    if (this.synth && this.synth.paused) {
-      this.synth.resume();
-      this.notify(true, this.speakingText);
-    }
-  }
-
   /** Cancela cualquier lectura en curso y limpia el estado actual. */
   public stop() {
     if (this.synth) {
       this.synth.cancel();
       this.notify(false, '');
     }
-  }
-
-  /** Lee una instrucción guiada para un campo de formulario con su texto de ayuda opcional. */
-  public speakFieldInstruction(label: string, helperText?: string) {
-    const textToSpeak = helperText 
-      ? `Campo: ${label}. ${helperText}`
-      : `Campo para ingresar: ${label}`;
-    this.speak(textToSpeak);
   }
 }
 
