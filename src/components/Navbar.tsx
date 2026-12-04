@@ -35,28 +35,108 @@ interface NavbarProps {
   onCloseMobile?: () => void;
 }
 
-const CacaoBrandLogo: React.FC<{ className?: string }> = ({ className = 'w-14 h-14' }) => (
+const CacaoBrandLogo: React.FC<{ className?: string }> = ({ className = 'w-16 h-16' }) => (
   <svg
-    viewBox="0 0 64 64"
+    viewBox="0 0 80 80"
     fill="none"
-    stroke="currentColor"
-    strokeWidth="2.1"
-    strokeLinecap="round"
-    strokeLinejoin="round"
     className={className}
     aria-hidden="true"
   >
-    {/* Hojas superiores */}
-    <path d="M32 10c-5-6-13-7-17-3 2 6 8 10 15 9" />
-    <path d="M32 10c5-6 13-7 17-3-2 6-8 10-15 9" />
-    {/* Mazorca central */}
-    <path d="M32 14c-8.5 4.8-14 13.4-14 23.2 0 8.5 5.4 16 14 19.8 8.6-3.8 14-11.3 14-19.8 0-9.8-5.5-18.4-14-23.2Z" />
-    <path d="M32 14v43" />
-    <path d="M32 17c-4.8 5.8-7.4 12.8-7.4 20.4 0 7.1 2.6 13.7 7.4 19" />
-    <path d="M32 17c4.8 5.8 7.4 12.8 7.4 20.4 0 7.1-2.6 13.7-7.4 19" />
-    {/* Mazorca secundaria lateral */}
-    <path d="M44 27c5.5 2.5 9.5 7.5 9.5 13.6 0 4.8-2.8 9.2-7.5 11.8" />
-    <path d="M20 27c-5.5 2.5-9.5 7.5-9.5 13.6 0 4.8 2.8 9.2 7.5 11.8" />
+    <defs>
+      <linearGradient id="cacaoLeafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="#82B85B" />
+        <stop offset="100%" stopColor="#355B24" />
+      </linearGradient>
+      <linearGradient id="cacaoRedPodGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+        <stop offset="0%" stopColor="#E65728" />
+        <stop offset="55%" stopColor="#B83214" />
+        <stop offset="100%" stopColor="#7A1D0B" />
+      </linearGradient>
+      <linearGradient id="cacaoGoldRindGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+        <stop offset="0%" stopColor="#FAD165" />
+        <stop offset="50%" stopColor="#E59A24" />
+        <stop offset="100%" stopColor="#B56510" />
+      </linearGradient>
+      <linearGradient id="cacaoCavityGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#5C2810" />
+        <stop offset="100%" stopColor="#3A1607" />
+      </linearGradient>
+      <linearGradient id="cacaoBeanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="#FFF9EE" />
+        <stop offset="65%" stopColor="#EFE0C6" />
+        <stop offset="100%" stopColor="#D7BE98" />
+      </linearGradient>
+    </defs>
+
+    {/* Hojas superiores de cacao */}
+    <path
+      d="M39 14C32 7 22 6 17 11c3 6 11 9 20 7"
+      fill="url(#cacaoLeafGrad)"
+      stroke="#A4D17A"
+      strokeWidth="1.2"
+      strokeLinejoin="round"
+    />
+    <path d="M20 11.5c6 1.5 12 3.5 17 5.5" stroke="#CBE8A8" strokeWidth="1" strokeLinecap="round" opacity="0.7" />
+    <path
+      d="M41 14c6-6 15-7 20-3-3 6-10 9-18 7"
+      fill="url(#cacaoLeafGrad)"
+      stroke="#A4D17A"
+      strokeWidth="1.2"
+      strokeLinejoin="round"
+    />
+
+    {/* Mazorca cerrada rojiza detrás a la izquierda */}
+    <g transform="rotate(-14 27 44)">
+      <path d="M27 16v3" stroke="#8C5A32" strokeWidth="2.2" strokeLinecap="round" />
+      <path
+        d="M27 19c-7.5 4.2-12 12.2-12 22.5 0 9.4 4.5 17 12 21.5 7.5-4.5 12-12.1 12-21.5 0-10.3-4.5-18.3-12-22.5Z"
+        fill="url(#cacaoRedPodGrad)"
+        stroke="#F08A5D"
+        strokeWidth="1.4"
+      />
+      {/* Surcos longitudinales de la mazorca cerrada */}
+      <path d="M27 20v41" stroke="#F4A261" strokeWidth="1.1" opacity="0.55" />
+      <path d="M27 21c-4 5.5-6 12.5-6 20.5 0 7.2 2 13.8 6 19.2" stroke="#6E1808" strokeWidth="1.2" opacity="0.6" />
+      <path d="M27 21c4 5.5 6 12.5 6 20.5 0 7.2-2 13.8-6 19.2" stroke="#F4A261" strokeWidth="1.1" opacity="0.45" />
+    </g>
+
+    {/* Mazorca abierta dorada al frente a la derecha */}
+    <g transform="rotate(8 47 45)">
+      {/* Tallo */}
+      <path d="M47 13.5v4" stroke="#9C6635" strokeWidth="2.4" strokeLinecap="round" />
+      {/* Borde exterior rojizo/tostado */}
+      <path
+        d="M47 17c-9.8 5.2-15.5 15-15.5 26.5 0 10.2 5.6 18.8 15.5 23.8 9.9-5 15.5-13.6 15.5-23.8C62.5 32 56.8 22.2 47 17Z"
+        fill="url(#cacaoGoldRindGrad)"
+        stroke="#FFE08A"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      {/* Cavidad interna profunda */}
+      <path
+        d="M47 22.2c-6.8 4-10.4 11.2-10.4 20.6 0 7.8 3.6 14.3 10.4 18.2 6.8-3.9 10.4-10.4 10.4-18.2 0-9.4-3.6-16.6-10.4-20.6Z"
+        fill="url(#cacaoCavityGrad)"
+        stroke="#B56510"
+        strokeWidth="1.1"
+      />
+      {/* Eje central de la placenta */}
+      <path d="M47 24v35" stroke="#8C4A27" strokeWidth="1.3" strokeLinecap="round" />
+
+      {/* Granos de cacao en pulpa blanca cremosa */}
+      <ellipse cx="42.4" cy="28.5" rx="3.5" ry="2.3" transform="rotate(-18 42.4 28.5)" fill="url(#cacaoBeanGrad)" stroke="#C8A97E" strokeWidth="0.8" />
+      <ellipse cx="51.6" cy="29.5" rx="3.5" ry="2.3" transform="rotate(16 51.6 29.5)" fill="url(#cacaoBeanGrad)" stroke="#C8A97E" strokeWidth="0.8" />
+
+      <ellipse cx="41.6" cy="34.8" rx="4.2" ry="2.6" transform="rotate(-12 41.6 34.8)" fill="url(#cacaoBeanGrad)" stroke="#C8A97E" strokeWidth="0.8" />
+      <ellipse cx="52.4" cy="35.8" rx="4.2" ry="2.6" transform="rotate(10 52.4 35.8)" fill="url(#cacaoBeanGrad)" stroke="#C8A97E" strokeWidth="0.8" />
+
+      <ellipse cx="41.5" cy="41.4" rx="4.3" ry="2.7" transform="rotate(-5 41.5 41.4)" fill="url(#cacaoBeanGrad)" stroke="#C8A97E" strokeWidth="0.8" />
+      <ellipse cx="52.5" cy="42.2" rx="4.3" ry="2.7" transform="rotate(6 52.5 42.2)" fill="url(#cacaoBeanGrad)" stroke="#C8A97E" strokeWidth="0.8" />
+
+      <ellipse cx="42.2" cy="47.8" rx="3.8" ry="2.5" transform="rotate(8 42.2 47.8)" fill="url(#cacaoBeanGrad)" stroke="#C8A97E" strokeWidth="0.8" />
+      <ellipse cx="51.8" cy="48.5" rx="3.8" ry="2.5" transform="rotate(-8 51.8 48.5)" fill="url(#cacaoBeanGrad)" stroke="#C8A97E" strokeWidth="0.8" />
+
+      <ellipse cx="46.8" cy="54" rx="3.4" ry="2.2" fill="url(#cacaoBeanGrad)" stroke="#C8A97E" strokeWidth="0.8" />
+    </g>
   </svg>
 );
 
