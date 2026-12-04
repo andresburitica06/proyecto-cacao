@@ -540,6 +540,27 @@ export default function App() {
     }
   };
 
+  const activeModuleLabels: Record<ActiveTab, string> = {
+    auth: 'Acceso',
+    dashboard: 'Inicio',
+    perfil: 'Mi perfil',
+    fincas: 'Fincas y lotes',
+    recoleccion: 'Cosecha y calendario',
+    inventario: 'Historial cacaotero',
+    ventas_caja: 'Ventas y caja diaria',
+    clientes: 'Productores',
+    configuracion: 'Base de datos'
+  };
+
+  const todayFormatted = useMemo(() => {
+    const raw = new Intl.DateTimeFormat('es-CO', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long'
+    }).format(new Date());
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  }, []);
+
   // Renderizado Aislado e Independiente para Autenticación (Login / Registro)
   if (activeTab === 'auth' || !currentUser) {
     return (
@@ -606,109 +627,125 @@ export default function App() {
             </div>
           </div>
 
-          {/* Cabecera flotante superior: menú móvil (izquierda) + controles de voz y usuario (derecha) */}
-          <header className="relative z-30 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-3.5 pb-1 flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Abrir menú de módulos"
-              className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#2B160A]/95 hover:bg-[#3A1E0E] text-[#FAF2E6] border border-[#C99546]/55 text-xs sm:text-sm font-bold shadow-[0_6px_18px_-6px_rgba(28,13,2,0.55)] cursor-pointer"
-            >
-              <Menu className="w-4 h-4 text-[#F2BE5C]" />
-              <span>Menú</span>
-            </button>
-
-            <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5 ml-auto">
-              <VoiceAssistantBar
-                variant="floating-pills"
-                currentScreenTitle={screenTitles[activeTab].title}
-                screenTextToRead={screenTitles[activeTab].speech}
-              />
-
-              {/* Píldora oscura de usuario con desplegable a Perfil y Cerrar sesión */}
-              <div className="relative">
+          {/* Cabecera superior equilibrada: contexto/fecha a la izquierda + voz y usuario a la derecha */}
+          <header className="relative z-30 w-full bg-gradient-to-b from-[#1E0F06]/80 via-[#1E0F06]/55 to-transparent border-b border-[#C99546]/25">
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setUserMenuOpen((open) => !open)}
-                  aria-expanded={userMenuOpen}
-                  aria-haspopup="menu"
-                  title="Ver perfil u opciones de cuenta"
-                  className="inline-flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full bg-[#2B160A]/92 hover:bg-[#3B1F0F] text-[#FAF2E6] border border-[#C99546]/55 text-xs sm:text-sm font-bold shadow-[0_6px_18px_-6px_rgba(28,13,2,0.55)] transition-colors cursor-pointer"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Abrir menú de módulos"
+                  className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#2B160A]/95 hover:bg-[#3A1E0E] text-[#FAF2E6] border border-[#C99546]/55 text-xs sm:text-sm font-bold shadow-[0_6px_18px_-6px_rgba(28,13,2,0.55)] cursor-pointer"
                 >
-                  {currentUser.fotoPerfil ? (
-                    <img
-                      src={currentUser.fotoPerfil}
-                      alt=""
-                      className="w-7 h-7 rounded-full border border-[#F2BE5C]/80 object-cover shrink-0"
-                    />
-                  ) : (
-                    <span className="w-7 h-7 rounded-full bg-[#FFF3DC] text-[#2B160A] flex items-center justify-center shrink-0">
-                      <User className="w-4 h-4" />
-                    </span>
-                  )}
-                  <span className="max-w-[140px] sm:max-w-[190px] truncate">
-                    Usuario: {currentUser.nombreCompleto}
-                  </span>
-                  <ChevronDown className={`w-4 h-4 text-[#EAB964] transition-transform shrink-0 ${userMenuOpen ? 'rotate-180' : ''}`} />
+                  <Menu className="w-4 h-4 text-[#F2BE5C]" />
+                  <span>Menú</span>
                 </button>
 
-                {userMenuOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-30"
-                      onClick={() => setUserMenuOpen(false)}
-                      aria-hidden="true"
-                    />
-                    <div
-                      role="menu"
-                      className="absolute right-0 mt-2 w-60 rounded-2xl bg-[#2B160A] border border-[#C99546]/50 text-[#FAF2E6] shadow-2xl py-2 z-40 animate-fadeIn"
-                    >
-                      <div className="px-4 py-2 border-b border-[#C99546]/25">
-                        <p className="text-sm font-extrabold text-[#FFF3DC] truncate">
-                          {currentUser.nombreCompleto}
-                        </p>
-                        {currentUser.nombreFincaVereda && (
-                          <p className="text-xs text-[#E4CFAF] truncate mt-0.5">
-                            {currentUser.nombreFincaVereda}
+                {/* Píldora de contexto actual + fecha (equilibra la barra superior en escritorio) */}
+                <div className="hidden sm:inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[#241208]/85 border border-[#C99546]/40 text-[#FAF2E6] shadow-[0_6px_18px_-6px_rgba(20,10,2,0.5)]">
+                  <span className="w-2 h-2 rounded-full bg-[#F2BE5C] shrink-0" />
+                  <span className="text-xs sm:text-sm font-extrabold text-[#FFF3DC] whitespace-nowrap">
+                    {activeModuleLabels[activeTab]}
+                  </span>
+                  <span className="h-3.5 w-px bg-[#C99546]/40 shrink-0" aria-hidden="true" />
+                  <span className="text-xs font-medium text-[#E7D4B7] whitespace-nowrap">
+                    {todayFormatted}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5 ml-auto">
+                <VoiceAssistantBar
+                  variant="floating-pills"
+                  currentScreenTitle={screenTitles[activeTab].title}
+                  screenTextToRead={screenTitles[activeTab].speech}
+                />
+
+                {/* Píldora oscura de usuario con desplegable a Perfil y Cerrar sesión */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setUserMenuOpen((open) => !open)}
+                    aria-expanded={userMenuOpen}
+                    aria-haspopup="menu"
+                    title="Ver perfil u opciones de cuenta"
+                    className="inline-flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full bg-[#2B160A]/92 hover:bg-[#3B1F0F] text-[#FAF2E6] border border-[#C99546]/55 text-xs sm:text-sm font-bold shadow-[0_6px_18px_-6px_rgba(28,13,2,0.55)] transition-colors cursor-pointer"
+                  >
+                    {currentUser.fotoPerfil ? (
+                      <img
+                        src={currentUser.fotoPerfil}
+                        alt=""
+                        className="w-7 h-7 rounded-full border border-[#F2BE5C]/80 object-cover shrink-0"
+                      />
+                    ) : (
+                      <span className="w-7 h-7 rounded-full bg-[#FFF3DC] text-[#2B160A] flex items-center justify-center shrink-0">
+                        <User className="w-4 h-4" />
+                      </span>
+                    )}
+                    <span className="max-w-[140px] sm:max-w-[190px] truncate">
+                      Usuario: {currentUser.nombreCompleto}
+                    </span>
+                    <ChevronDown className={`w-4 h-4 text-[#EAB964] transition-transform shrink-0 ${userMenuOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {userMenuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-30"
+                        onClick={() => setUserMenuOpen(false)}
+                        aria-hidden="true"
+                      />
+                      <div
+                        role="menu"
+                        className="absolute right-0 mt-2 w-60 rounded-2xl bg-[#2B160A] border border-[#C99546]/50 text-[#FAF2E6] shadow-2xl py-2 z-40 animate-fadeIn"
+                      >
+                        <div className="px-4 py-2 border-b border-[#C99546]/25">
+                          <p className="text-sm font-extrabold text-[#FFF3DC] truncate">
+                            {currentUser.nombreCompleto}
                           </p>
-                        )}
+                          {currentUser.nombreFincaVereda && (
+                            <p className="text-xs text-[#E4CFAF] truncate mt-0.5">
+                              {currentUser.nombreFincaVereda}
+                            </p>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            setActiveTab('perfil');
+                          }}
+                          className="w-full px-4 py-2.5 text-left text-sm font-semibold hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
+                        >
+                          <User className="w-4 h-4 text-[#F2BE5C]" />
+                          <span>Mi perfil</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            voiceAssistant.speak('Cerrando sesión. Volviendo a la pantalla de ingreso.', true);
+                            handleLogout();
+                          }}
+                          className="w-full px-4 py-2.5 text-left text-sm font-semibold text-rose-200 hover:bg-rose-950/60 flex items-center gap-2.5 cursor-pointer"
+                        >
+                          <LogOut className="w-4 h-4 text-rose-300" />
+                          <span>Cerrar sesión</span>
+                        </button>
                       </div>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          setActiveTab('perfil');
-                        }}
-                        className="w-full px-4 py-2.5 text-left text-sm font-semibold hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <User className="w-4 h-4 text-[#F2BE5C]" />
-                        <span>Mi perfil</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          voiceAssistant.speak('Cerrando sesión. Volviendo a la pantalla de ingreso.', true);
-                          handleLogout();
-                        }}
-                        className="w-full px-4 py-2.5 text-left text-sm font-semibold text-rose-200 hover:bg-rose-950/60 flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <LogOut className="w-4 h-4 text-rose-300" />
-                        <span>Cerrar sesión</span>
-                      </button>
-                    </div>
-                  </>
-                )}
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           </header>
 
-          {/* 3. Área Principal de Contenido del Módulo (sin modificar las pantallas internas) */}
-          <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3 pb-6">
+          {/* 3. Área Principal de Contenido del Módulo */}
+          <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6">
 
         {calendarAlertsError && (
           <div className="mb-4 rounded-xl border border-rose-300/80 bg-rose-50/95 px-4 py-3 text-sm font-medium text-rose-800 shadow-lg backdrop-blur-sm" role="alert">

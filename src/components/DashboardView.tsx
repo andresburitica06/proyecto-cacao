@@ -276,22 +276,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 key={action.title}
                 type="button"
                 onClick={action.onClick}
-                className={`group p-4 rounded-2xl border-2 text-left shadow-[0_8px_20px_-8px_rgba(20,10,2,0.55)] text-white bg-gradient-to-r ${action.gradient} transition-all hover:-translate-y-0.5 active:scale-[0.99] cursor-pointer flex items-center justify-between gap-3`}
+                className={`group p-4 rounded-2xl border-2 text-left shadow-[0_8px_20px_-8px_rgba(20,10,2,0.55)] text-white bg-gradient-to-r ${action.gradient} transition-all hover:-translate-y-0.5 active:scale-[0.99] cursor-pointer flex items-center justify-between gap-2.5`}
               >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-12 h-12 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-                    <Icon className="w-6 h-6 text-white" />
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5 text-white" />
                   </div>
                   <div className="min-w-0">
-                    <h4 className="text-base sm:text-lg font-black leading-tight truncate">
+                    <h4 className="text-[15px] sm:text-base font-black leading-snug">
                       {action.title}
                     </h4>
-                    <p className="text-xs text-white/85 font-medium mt-0.5 truncate">
+                    <p className="text-xs text-white/85 font-medium mt-0.5">
                       {action.hint}
                     </p>
                   </div>
                 </div>
-                <span className="w-8 h-8 rounded-full bg-white/15 group-hover:bg-white/25 flex items-center justify-center shrink-0 transition-colors">
+                <span className="w-7 h-7 rounded-full bg-white/15 group-hover:bg-white/25 flex items-center justify-center shrink-0 transition-colors">
                   <ArrowRight className="w-4 h-4 text-white" />
                 </span>
               </button>

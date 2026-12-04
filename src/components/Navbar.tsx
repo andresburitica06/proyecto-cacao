@@ -13,6 +13,7 @@ import {
   UserCheck,
   Database,
   LogOut,
+  Scale,
   X
 } from 'lucide-react';
 import { voiceAssistant } from '../services/voiceAssistant';
@@ -100,6 +101,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   setActiveTab,
   totalKilosInventario,
   cajaSaldoDia,
+  currentUser,
   isAdmin = false,
   onLogout,
   calendarAlertCount = 0,
@@ -178,16 +180,25 @@ export const Navbar: React.FC<NavbarProps> = ({
       )}
 
       {/* Encabezado de marca con ícono de mazorca de cacao */}
-      <div className="px-5 pt-6 pb-5 flex flex-col items-center text-center border-b border-[#C99546]/20 shrink-0">
-        <CacaoBrandLogo className="w-16 h-16 text-[#F2BE5C] drop-shadow-[0_2px_8px_rgba(242,190,92,0.28)]" />
-        <h1 className="mt-2.5 font-serif text-[17px] leading-snug font-bold text-[#FBF2E3] tracking-tight">
+      <div className="px-5 pt-5 pb-4 flex flex-col items-center text-center border-b border-[#C99546]/25 shrink-0">
+        <CacaoBrandLogo className="w-15 h-15 text-[#F2BE5C] drop-shadow-[0_2px_8px_rgba(242,190,92,0.28)]" />
+        <h1 className="mt-2 font-serif text-[17px] leading-snug font-bold text-[#FBF2E3] tracking-tight">
           Sistema de Gestión
           <span className="block text-[#F3CA7A]">de Cacao – ADSO</span>
         </h1>
+        {currentUser?.nombreFincaVereda && (
+          <span className="mt-2 inline-flex max-w-full items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/8 border border-[#C99546]/30 text-[11px] font-semibold text-[#EAD5B5] truncate">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+            <span className="truncate">{currentUser.nombreFincaVereda}</span>
+          </span>
+        )}
       </div>
 
-      {/* Lista vertical de módulos + Cerrar sesión */}
-      <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto px-3 py-5 space-y-1.5 relative z-10">
+      {/* Lista vertical de módulos */}
+      <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto px-3 pt-4 pb-3 space-y-1.5 relative z-10">
+        <p className="px-3 pb-1 text-[10px] font-black uppercase tracking-[0.14em] text-[#C99546]/80">
+          Módulos
+        </p>
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -198,7 +209,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               title={item.tooltip}
               onClick={() => handleTabClick(item.id, item.label)}
-              className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-2xl text-left transition-all duration-150 cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl text-left transition-all duration-150 cursor-pointer ${
                 isActive
                   ? 'bg-gradient-to-r from-[#F9D07C] via-[#F2B54C] to-[#E59633] text-[#1E0F05] font-extrabold shadow-[0_6px_18px_-4px_rgba(242,181,76,0.55)]'
                   : 'text-[#F3E5D0] hover:bg-white/10 hover:text-white font-semibold'
@@ -227,9 +238,32 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           );
         })}
+      </nav>
+
+      {/* Bloque inferior anclado: tarjeta de estado rápido + Cerrar sesión + acento botánico */}
+      <div className="mt-auto shrink-0 relative z-10">
+        <div className="mx-3 mb-2.5 p-3 rounded-2xl bg-[#160A03]/75 border border-[#C99546]/30 shadow-inner space-y-2">
+          <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#D8A85B]">
+            Estado rápido
+          </p>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="flex items-center gap-1.5 text-[#E8D5B7] font-semibold">
+              <Scale className="w-3.5 h-3.5 text-[#F2BE5C] shrink-0" />
+              Bodega
+            </span>
+            <span className="font-extrabold text-[#FFF3DC]">{totalKilosInventario} Kg</span>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-xs pt-1.5 border-t border-white/10">
+            <span className="flex items-center gap-1.5 text-[#E8D5B7] font-semibold">
+              <Wallet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              En caja
+            </span>
+            <span className="font-extrabold text-emerald-300 truncate">{formatCOP(cajaSaldoDia)}</span>
+          </div>
+        </div>
 
         {onLogout && (
-          <div className="pt-3 mt-3 border-t border-[#C99546]/20">
+          <div className="px-3 pb-2 pt-1.5 border-t border-[#C99546]/20">
             <button
               type="button"
               onClick={() => {
@@ -238,18 +272,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onLogout();
               }}
               title="Cerrar la sesión actual y salir al Login"
-              className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-[#E9D7BE] hover:bg-rose-950/60 hover:text-rose-100 font-semibold text-[15px] transition-colors cursor-pointer"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-[#E9D7BE] hover:bg-rose-950/65 hover:text-rose-100 font-semibold text-sm transition-colors cursor-pointer"
             >
-              <LogOut className="w-5 h-5 text-[#EAB964] shrink-0" />
+              <LogOut className="w-4 h-4 text-[#EAB964] shrink-0" />
               <span>Cerrar sesión</span>
             </button>
           </div>
         )}
-      </nav>
 
-      {/* Detalle ilustrativo inferior de mazorcas de cacao */}
-      <div className="mt-auto shrink-0 pt-2">
-        <SidebarBotanicalAccent />
+        <div className="max-h-20 overflow-hidden opacity-75">
+          <SidebarBotanicalAccent />
+        </div>
       </div>
     </div>
   );
