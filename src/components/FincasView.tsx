@@ -54,7 +54,6 @@ interface FincasViewProps {
   onAddFinca: (finca: Omit<Finca, 'id' | 'fechaRegistro'>) => Promise<boolean>;
   onUpdateFinca: (id: string, finca: Omit<Finca, 'id' | 'fechaRegistro'>) => void;
   onAddZona: (zona: Omit<ZonaCultivo, 'id'>) => void;
-  canAddFinca?: boolean;
   defaultPropietario?: string;
 }
 
@@ -63,17 +62,15 @@ export const FincasView: React.FC<FincasViewProps> = ({
   zonas,
   onAddFinca,
   onUpdateFinca,
-  canAddFinca = false,
   defaultPropietario = '',
   onAddZona
 }) => {
-  // Estados de control de modales, vista previa y despliegue de lotes por finca
+  // Estados de control de modales y despliegue de lotes por finca
   const [showAddFincaModal, setShowAddFincaModal] = useState(false);
   const [editingFinca, setEditingFinca] = useState<Finca | null>(null);
   const [hectareasEditTotal, setHectareasEditTotal] = useState('');
   const [hectareasEditCacao, setHectareasEditCacao] = useState('');
   const [showAddZonaModal, setShowAddZonaModal] = useState<string | null>(null);
-  const [previewFinca, setPreviewFinca] = useState<Finca | null>(null);
   const [expandedZones, setExpandedZones] = useState<Record<string, boolean>>({});
 
   // Estados del formulario para registrar una nueva finca
@@ -247,7 +244,7 @@ export const FincasView: React.FC<FincasViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {fincas.map((finca) => {
           const zonasFinca = zonas.filter((z) => z.fincaId === finca.id);
-          const fincaReadout = `Finca: ${finca.nombre}. Propietario: ${finca.propietario}. Vereda: ${finca.vereda}. HectÃ¡reas de Cacao: ${finca.hectareasCacao} de un total de ${finca.hectareasTotal} hectÃ¡reas. Lotes registrados: ${zonasFinca.length}.`;
+          const fincaReadout = `Finca: ${finca.nombre}. Propietario: ${finca.propietario}. Vereda: ${finca.vereda}. Hectáreas de Cacao: ${finca.hectareasCacao} de un total de ${finca.hectareasTotal} hectáreas. Lotes registrados: ${zonasFinca.length}.`;
 
           return (
             <div
@@ -399,91 +396,6 @@ export const FincasView: React.FC<FincasViewProps> = ({
         </button>
       </div>
 
-      {/* Modal de vista previa de una finca */}
-      {previewFinca && (
-        <div className="fixed inset-0 z-50 bg-stone-950/80 flex items-center justify-center p-4 pointer-events-auto">
-          <div className="bg-white border-4 border-emerald-800/80 rounded-3xl p-6 shadow-2xl max-w-lg w-full">
-            <div className="flex items-start justify-between gap-2 border-b-2 border-emerald-100 pb-3">
-              <div>
-                <span className="text-xs font-black text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg uppercase">
-                  Por completar
-                </span>
-                <h3 className="text-2xl font-black text-stone-900 mt-1">{previewFinca.nombre}</h3>
-              </div>
-              <VoiceHelpButton
-                textToRead={`Finca ${previewFinca.nombre}. Propietario ${previewFinca.propietario}. Vereda ${previewFinca.vereda}. HectÃ¡reas de cacao ${previewFinca.hectareasCacao}.`}
-                size="sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mt-4">
-              <div className="bg-stone-50 p-3 rounded-2xl border-2 border-stone-200 flex items-center gap-3">
-                <div className="p-2 bg-emerald-100 text-emerald-900 rounded-xl">
-                  <User className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="block text-xs text-stone-500 font-bold uppercase">Propietario</span>
-                  <span className="font-extrabold text-stone-900">{previewFinca.propietario}</span>
-                </div>
-              </div>
-
-              <div className="bg-stone-50 p-3 rounded-2xl border-2 border-stone-200 flex items-center gap-3">
-                <div className="p-2 bg-emerald-100 text-emerald-900 rounded-xl">
-                  <MapPin className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="block text-xs text-stone-500 font-bold uppercase">UbicaciÃ³n</span>
-                  <span className="font-extrabold text-stone-900">Por completar</span>
-                </div>
-              </div>
-
-              <div className="bg-amber-50 p-3 rounded-2xl border-2 border-amber-300 flex items-center gap-3 sm:col-span-2">
-                <div className="p-2 bg-amber-200 text-amber-950 rounded-xl font-black">
-                  <Trees className="w-6 h-6" />
-                </div>
-                <div className="flex-1 flex items-center justify-between">
-                  <div>
-                    <span className="block text-xs text-amber-800 font-bold uppercase">Ãrea cacao sembrado</span>
-                    <span className="text-xl font-black text-amber-950">{previewFinca.hectareasCacao} HectÃ¡reas</span>
-                  </div>
-                  <span className="text-xs font-bold text-stone-600 bg-white px-2 py-1 rounded-lg border border-amber-200">
-                    Total finca: {previewFinca.hectareasTotal} Ha
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-4">
-              <div className="flex items-center justify-between">
-                <h4 className="font-extrabold text-stone-800 text-base flex items-center gap-1.5">
-                  <Layers className="w-5 h-5 text-emerald-700" />
-                  Lotes de Cultivo (0)
-                </h4>
-                <button
-                  type="button"
-                  className="text-xs font-black text-emerald-800 hover:text-emerald-950 bg-emerald-100 px-2.5 py-1 rounded-xl border border-emerald-300 cursor-pointer"
-                >
-                  + Agregar Lote
-                </button>
-              </div>
-              <p className="text-xs text-stone-500 italic p-3 bg-stone-50 rounded-xl border border-dashed">
-                No hay lotes de cultivo agregados a esta finca.
-              </p>
-            </div>
-
-            <div className="pt-4 mt-4 border-t border-stone-200 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setPreviewFinca(null)}
-                className="px-4 py-2 rounded-xl bg-stone-200 font-bold"
-              >
-                Cerrar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Modal para editar los datos de una finca existente */}
       {editingFinca && (
         <div className="fixed inset-0 z-50 bg-stone-950/80 flex items-center justify-center p-4">
@@ -626,7 +538,7 @@ export const FincasView: React.FC<FincasViewProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder="Ej: Don Jose Ignacio GÃ³mez"
+                  placeholder="Ej: Don José Ignacio Gómez"
                   value={propietario}
                   onChange={(e) => setPropietario(e.target.value)}
                   className="w-full p-3 rounded-2xl border-2 border-stone-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-400 font-bold text-lg text-stone-900"
@@ -672,7 +584,7 @@ export const FincasView: React.FC<FincasViewProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-extrabold text-stone-800 mb-1">HectÃ¡reas Totales:</label>
+                  <label className="block text-sm font-extrabold text-stone-800 mb-1">Hectáreas Totales:</label>
                   <input
                     type="number"
                     step="0.1"
@@ -755,7 +667,7 @@ export const FincasView: React.FC<FincasViewProps> = ({
                   <option value="CCN-51">CCN-51 (Alto Rendimiento)</option>
                   <option value="Cacao Fino de Aroma">Cacao Fino de Aroma Nativo</option>
                   <option value="ICS-39 y TSH-565">ICS-39 y TSH-565</option>
-                  <option value="Clones HÃ­bridos Seleccionados">Clones HÃ­bridos Seleccionados</option>
+                  <option value="Clones Híbridos Seleccionados">Clones Híbridos Seleccionados</option>
                 </select>
               </div>
 

@@ -5,7 +5,6 @@
  */
 import React, { useMemo, useState } from 'react';
 import {
-  Users,
   MapPin,
   PackageCheck,
   ShoppingBag,
@@ -19,6 +18,7 @@ import {
   Building2
 } from 'lucide-react';
 import { Usuario, Finca, ProductoInventario, Recoleccion, MovimientoCaja } from '../types';
+import { formatCOP } from '../utils/format';
 import { evaluatePasswordStrength, WEAK_PASSWORD_MESSAGE } from '../utils/passwordStrength';
 
 // Propiedades con los datos globales del sistema y el callback para restablecer contraseñas
@@ -46,32 +46,64 @@ export const AdminClientsView: React.FC<AdminClientsViewProps> = ({
   // Excluye cuentas administradoras para listar únicamente a los productores
   const productores = useMemo(() => users.filter((user) => user.rol !== 'admin'), [users]);
 
-  // Formatea valores monetarios en pesos colombianos (COP)
-  const formatCOP = (value: number) =>
-    new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0
-    }).format(value);
+  // Pre-indexa fincas, métricas por finca y saldo por usuario para evitar O(n*m) en cada tecla del buscador
+  const fincaById = useMemo(() => new Map(fincas.map((f) => [f.id, f])), [fincas]);
+
+  const kilosByFinca = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of inventario) {
+      map.set(item.fincaId, (map.get(item.fincaId) || 0) + item.cantidadKg);
+    }
+    return map;
+  }, [inventario]);
+
+  const recoleccionesByFinca = useMemo(() => {
+    const map = new Map<string, { count: number; ultima?: Recoleccion }>();
+    for (const rec of recolecciones) {
+      const entry = map.get(rec.fincaId) || { count: 0 };
+      entry.count += 1;
+      if (!entry.ultima || rec.fecha.localeCompare(entry.ultima.fecha) > 0) {
+        entry.ultima = rec;
+      }
+      map.set(rec.fincaId, entry);
+    }
+    return map;
+  }, [recolecciones]);
+
+  const saldoByFinca = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of caja) {
+      if (!item.fincaId) continue;
+      const delta = item.tipo === 'ingreso' ? item.monto : -item.monto;
+      map.set(item.fincaId, (map.get(item.fincaId) || 0) + delta);
+    }
+    return map;
+  }, [caja]);
 
   // Indicadores globales mostrados en el encabezado y tarjetas de resumen
-  const totalKilosInventario = inventario.reduce((sum, item) => sum + item.cantidadKg, 0);
+  const totalKilosInventario = useMemo(() => inventario.reduce((sum, item) => sum + item.cantidadKg, 0), [inventario]);
   const totalCosechas = recolecciones.length;
-  const totalCaja = caja.reduce((sum, item) => sum + (item.tipo === 'ingreso' ? item.monto : -item.monto), 0);
-  const productoresConFinca = productores.filter((user) => Boolean(user.fincaId)).length;
+  const totalCaja = useMemo(
+    () => caja.reduce((sum, item) => sum + (item.tipo === 'ingreso' ? item.monto : -item.monto), 0),
+    [caja]
+  );
+  const productoresConFinca = useMemo(() => productores.filter((user) => Boolean(user.fincaId)).length, [productores]);
 
   // Aplica la búsqueda por texto y el filtro de finca asignada sobre la lista de productores
-  const productoresFiltrados = productores.filter((user) => {
-    const finca = fincas.find((item) => item.id === user.fincaId);
-    const texto = `${user.nombreCompleto} ${user.cedula} ${user.celularWhatsApp} ${user.nombreFincaVereda} ${finca?.nombre || ''}`.toLowerCase();
-    const coincideBusqueda = texto.includes(search.trim().toLowerCase());
-    const coincideEstado =
-      filtroEstado === 'todos' ||
-      (filtroEstado === 'con-finca' && Boolean(user.fincaId)) ||
-      (filtroEstado === 'sin-finca' && !user.fincaId);
+  const productoresFiltrados = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return productores.filter((user) => {
+      const finca = user.fincaId ? fincaById.get(user.fincaId) : undefined;
+      const texto = `${user.nombreCompleto} ${user.cedula} ${user.celularWhatsApp} ${user.nombreFincaVereda} ${finca?.nombre || ''}`.toLowerCase();
+      const coincideBusqueda = texto.includes(query);
+      const coincideEstado =
+        filtroEstado === 'todos' ||
+        (filtroEstado === 'con-finca' && Boolean(user.fincaId)) ||
+        (filtroEstado === 'sin-finca' && !user.fincaId);
 
-    return coincideBusqueda && coincideEstado;
-  });
+      return coincideBusqueda && coincideEstado;
+    });
+  }, [productores, fincaById, search, filtroEstado]);
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -165,17 +197,14 @@ export const AdminClientsView: React.FC<AdminClientsViewProps> = ({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {productoresFiltrados.map((user) => {
-            // Calcula métricas individuales del productor a partir de su finca, cosechas y caja
-            const finca = fincas.find((item) => item.id === user.fincaId);
+            // Consulta O(1) en mapas pre-indexados por finca y usuario
             const fincaId = user.fincaId;
-            const kilos = inventario.filter((item) => item.fincaId === fincaId).reduce((sum, item) => sum + item.cantidadKg, 0);
-            const cosechas = recolecciones.filter((item) => item.fincaId === fincaId).length;
-            const saldo = caja
-              .filter((item) => item.registradoPor === user.nombreCompleto)
-              .reduce((sum, item) => sum + (item.tipo === 'ingreso' ? item.monto : -item.monto), 0);
-            const ultimaRecoleccion = [...recolecciones]
-              .filter((item) => item.fincaId === fincaId)
-              .sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+            const finca = fincaId ? fincaById.get(fincaId) : undefined;
+            const kilos = fincaId ? (kilosByFinca.get(fincaId) || 0) : 0;
+            const recInfo = fincaId ? recoleccionesByFinca.get(fincaId) : undefined;
+            const cosechas = recInfo?.count || 0;
+            const saldo = fincaId ? (saldoByFinca.get(fincaId) || 0) : 0;
+            const ultimaRecoleccion = recInfo?.ultima;
 
             return (
               <article key={user.id} className="bg-white rounded-3xl p-5 border-3 border-amber-200 shadow-sm space-y-4">

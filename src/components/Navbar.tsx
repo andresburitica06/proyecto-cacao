@@ -4,8 +4,9 @@
  * indicadores rápidos de inventario y caja, y las pestañas de cada módulo.
  */
 import React from 'react';
-import { Home, Sprout, ShoppingBag, PackageCheck, Wallet, UserCheck, ShieldCheck, LogOut, User, Database, Layers } from 'lucide-react';
+import { Home, Sprout, ShoppingBag, PackageCheck, Wallet, UserCheck, LogOut, Database, Layers } from 'lucide-react';
 import { voiceAssistant } from '../services/voiceAssistant';
+import { formatCOP } from '../utils/format';
 import { ActiveTab, Usuario } from '../types';
 
 export type { ActiveTab };
@@ -41,15 +42,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     setActiveTab(tab);
     if (tab === 'recoleccion') onOpenHarvest?.();
     voiceAssistant.speak(`Abriendo pestaña: ${label}`, false);
-  };
-
-  // Formatea montos numéricos a pesos colombianos (COP) sin decimales
-  const formatCOP = (monto: number) => {
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0
-    }).format(monto);
   };
 
   // Definición de pestañas disponibles; los módulos de Clientes y Base de datos solo se muestran a administradores

@@ -22,6 +22,7 @@ import {
   type ApiCacaoMarketForecast
 } from '../services/api';
 import type { Venta } from '../types';
+import { formatCOP } from '../utils/format';
 import { VoiceHelpButton } from './VoiceHelpButton';
 
 interface CacaoMarketBannerProps {
@@ -30,13 +31,6 @@ interface CacaoMarketBannerProps {
   ultimaVenta: Venta | null;
   onOpenQuickSaleModal: () => void;
 }
-
-const formatCOP = (monto: number) =>
-  new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0
-  }).format(monto);
 
 const formatSignedPct = (pct: number | null) => {
   if (pct === null || Number.isNaN(pct)) return '0.0%';

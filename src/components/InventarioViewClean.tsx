@@ -6,7 +6,8 @@
  */
 import React, { useMemo, useState } from 'react';
 import { Filter, Scale, Sparkles } from 'lucide-react';
-import { Finca, ProductoInventario, Recoleccion, Venta, ZonaCultivo } from '../types';
+import { Finca, Recoleccion, Venta, ZonaCultivo } from '../types';
+import { formatCOP } from '../utils/format';
 import { RecoleccionesHistory } from './RecoleccionesHistory';
 
 /** Propiedades que recibe la vista de historial de cacao */
@@ -14,20 +15,14 @@ interface InventarioViewProps {
   fincas: Finca[];
   zonas: ZonaCultivo[];
   recolecciones: Recoleccion[];
-  inventario: ProductoInventario[];
   ventas?: Venta[];
-  onUpdateRecoleccion: (id: string, changes: Partial<Omit<Recoleccion, 'id'>>) => void;
-  onUpdateInventario: (id: string, nuevaCantidadKg: number) => void;
-  onUpdateProductoInventario: (id: string, cambios: Omit<ProductoInventario, 'id' | 'fincaId' | 'fechaUltimaActualizacion'>) => void;
-  onAddProductoInventario: (prod: Omit<ProductoInventario, 'id' | 'fechaUltimaActualizacion'>) => void;
 }
 
 export const InventarioViewClean: React.FC<InventarioViewProps> = ({
   fincas,
   zonas,
   recolecciones,
-  ventas = [],
-  onUpdateRecoleccion
+  ventas = []
 }) => {
   const [selectedFincaFilter, setSelectedFincaFilter] = useState<string>('todas');
   const [precioBuenEstado, setPrecioBuenEstado] = useState('0');
@@ -65,12 +60,13 @@ export const InventarioViewClean: React.FC<InventarioViewProps> = ({
     [finalizedHistory]
   );
 
-  // Ventas confirmadas filtradas por finca para descontar lo ya vendido del disponible
+  // Ventas de bodega confirmadas filtradas por finca (excluye ventas directas que no salieron de bodega)
   const ventasConfirmadas = useMemo(
     () =>
       ventas.filter(
         (v) =>
           v.estadoVenta !== 'anulada' &&
+          !v.ventaDirecta &&
           (selectedFincaFilter === 'todas' || v.fincaId === selectedFincaFilter)
       ),
     [ventas, selectedFincaFilter]
@@ -137,14 +133,6 @@ export const InventarioViewClean: React.FC<InventarioViewProps> = ({
     selectedFincaFilter === 'todas'
       ? 'Todas las fincas'
       : fincas.find((f) => f.id === selectedFincaFilter)?.nombre || 'Finca';
-
-  // Formatea montos en pesos colombianos (COP) sin decimales
-  const formatCOP = (monto: number) =>
-    new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0
-    }).format(monto);
 
   return (
     <div className="space-y-8 pb-12 animate-fadeIn">
@@ -285,7 +273,6 @@ export const InventarioViewClean: React.FC<InventarioViewProps> = ({
         zonas={zonas}
         recolecciones={finalizedHistory}
         fincaFilterLabel={selectedFincaNombre}
-        onUpdateRecoleccion={onUpdateRecoleccion}
       />
     </div>
   );

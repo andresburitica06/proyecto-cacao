@@ -3,19 +3,18 @@
  * Muestra métricas clave (inventario, fincas y caja), accesos rápidos a acciones frecuentes,
  * últimas recolecciones, movimientos recientes de caja y un resumen histórico mensual.
  */
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ShoppingBag,
   PackageCheck,
   Wallet,
   Sprout,
-  ArrowUpRight,
-  ArrowDownRight,
   Scale,
   TrendingUp,
   PlusCircle
 } from 'lucide-react';
 import { Finca, ProductoInventario, MovimientoCaja, Recoleccion, Venta } from '../types';
+import { formatCOP } from '../utils/format';
 import { VoiceHelpButton } from './VoiceHelpButton';
 import { CacaoMarketBanner } from './CacaoMarketBanner';
 import { ActiveTab } from './Navbar';
@@ -48,61 +47,75 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenQuickSaleModal,
   onOpenQuickExpenseModal
 }) => {
-  // Cálculo de totales generales para las tarjetas de resumen (KPIs)
-  const kilosSecoPremium = inventario
-    .filter((i) => i.tipoProducto === 'cacao_seco_premium')
-    .reduce((acc, curr) => acc + curr.cantidadKg, 0);
-  const kilosBaba = recolecciones.reduce((acc, curr) => acc + (curr.kilosSecoObtenidos ?? curr.kilosBaba), 0);
-  const kilosMalEstado = recolecciones.reduce((acc, curr) => acc + (curr.kilosMalEstado || 0), 0);
-  const totalVentas = ventas.reduce((acc, curr) => acc + curr.totalVenta, 0);
-  const ultimaVenta =
-    ventas
-      .filter((v) => v.estadoVenta !== 'anulada' && v.precioPorKg > 0)
-      .slice()
-      .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())[0] ?? null;
-  const ingresosTotal = caja.filter((m) => m.tipo === 'ingreso').reduce((acc, curr) => acc + curr.monto, 0);
-  const egresosTotal = caja.filter((m) => m.tipo === 'egreso').reduce((acc, curr) => acc + curr.monto, 0);
-  const saldoCaja = ingresosTotal - egresosTotal;
+  // Cálculo memoizado de totales generales y resumen mensual
+  const {
+    kilosSecoPremium,
+    kilosBaba,
+    kilosMalEstado,
+    ultimaVenta,
+    ingresosTotal,
+    egresosTotal,
+    saldoCaja,
+    monthlySummary
+  } = useMemo(() => {
+    const secoPremium = inventario
+      .filter((i) => i.tipoProducto === 'cacao_seco_premium')
+      .reduce((acc, curr) => acc + curr.cantidadKg, 0);
+    const baba = recolecciones.reduce((acc, curr) => acc + (curr.kilosSecoObtenidos ?? curr.kilosBaba), 0);
+    const malEstado = recolecciones.reduce((acc, curr) => acc + (curr.kilosMalEstado || 0), 0);
+    const lastSale =
+      ventas
+        .filter((v) => v.estadoVenta !== 'anulada' && v.precioPorKg > 0)
+        .slice()
+        .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())[0] ?? null;
 
-  // Agrupación de kilos baba, ventas y gastos por año y mes
-  const monthFormatter = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' });
-  const monthlyMap = new Map<string, { kilosBaba: number; ventas: number; gastos: number }>();
+    let ingresos = 0;
+    let egresos = 0;
+    for (const m of caja) {
+      if (m.tipo === 'ingreso') ingresos += m.monto;
+      else egresos += m.monto;
+    }
 
-  // Acumula un valor numérico en la entrada correspondiente al mes de la fecha indicada
-  const addMonthlyValue = (dateStr: string, key: 'kilosBaba' | 'ventas' | 'gastos', value: number) => {
-    const date = new Date(dateStr);
-    if (Number.isNaN(date.getTime())) return;
-    const monthKey = `${date.getFullYear()}-${date.getMonth()}`;
-    const current = monthlyMap.get(monthKey) || { kilosBaba: 0, ventas: 0, gastos: 0 };
-    current[key] += value;
-    monthlyMap.set(monthKey, current);
-  };
+    const monthFormatter = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' });
+    const monthlyMap = new Map<string, { kilosBaba: number; ventas: number; gastos: number }>();
 
-  recolecciones.forEach((rec) => addMonthlyValue(rec.fecha, 'kilosBaba', rec.kilosBaba));
-  ventas.forEach((venta) => addMonthlyValue(venta.fecha, 'ventas', venta.totalVenta));
-  caja
-    .filter((mov) => mov.tipo === 'egreso')
-    .forEach((mov) => addMonthlyValue(mov.fecha, 'gastos', mov.monto));
+    const addMonthlyValue = (dateStr: string, key: 'kilosBaba' | 'ventas' | 'gastos', value: number) => {
+      const date = new Date(dateStr);
+      if (Number.isNaN(date.getTime())) return;
+      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      const current = monthlyMap.get(monthKey) || { kilosBaba: 0, ventas: 0, gastos: 0 };
+      current[key] += value;
+      monthlyMap.set(monthKey, current);
+    };
 
-  // Convierte el mapa mensual en una lista ordenada del mes más reciente al más antiguo
-  const monthlySummary = Array.from(monthlyMap.entries())
-    .map(([key, value]) => {
-      const [year, month] = key.split('-').map(Number);
-      return {
-        key,
-        label: monthFormatter.format(new Date(year, month, 1)),
-        ...value
-      };
-    })
-    .sort((a, b) => b.key.localeCompare(a.key));
+    recolecciones.forEach((rec) => addMonthlyValue(rec.fecha, 'kilosBaba', rec.kilosBaba));
+    ventas.forEach((venta) => addMonthlyValue(venta.fecha, 'ventas', venta.totalVenta));
+    caja
+      .filter((mov) => mov.tipo === 'egreso')
+      .forEach((mov) => addMonthlyValue(mov.fecha, 'gastos', mov.monto));
 
-  // Formatea montos monetarios en pesos colombianos (COP) sin decimales
-  const formatCOP = (monto: number) =>
-    new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0
-    }).format(monto);
+    const summary = Array.from(monthlyMap.entries())
+      .map(([key, value]) => {
+        const [year, month] = key.split('-').map(Number);
+        return {
+          key,
+          label: monthFormatter.format(new Date(year, month - 1, 1)),
+          ...value
+        };
+      })
+      .sort((a, b) => b.key.localeCompare(a.key));
+
+    return {
+      kilosSecoPremium: secoPremium,
+      kilosBaba: baba,
+      kilosMalEstado: malEstado,
+      ultimaVenta: lastSale,
+      ingresosTotal: ingresos,
+      egresosTotal: egresos,
+      saldoCaja: ingresos - egresos,
+      monthlySummary: summary
+    };
+  }, [inventario, recolecciones, ventas, caja]);
 
   // Texto narrado por el asistente de voz con el resumen general
   const summaryText = `Tienes ${fincas.length} fincas, ${totalKilosInventario} kilos en inventario, ${kilosBaba} kilos de baba registrados y un saldo de caja de ${saldoCaja} pesos.`;

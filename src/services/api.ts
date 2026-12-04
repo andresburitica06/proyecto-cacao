@@ -339,9 +339,16 @@ export async function fetchCalendarioCultivo(token: string, fincaId: string): Pr
   });
 }
 
-/** Lista alertas vencidas, de hoy y dentro del periodo de aviso configurado. */
+/** Lista alertas activas de una finca específica. */
 export async function fetchCalendarioAlertas(token: string, fincaId: string): Promise<CalendarioCultivoAlerta[]> {
   return requestJson<CalendarioCultivoAlerta[]>(`/calendario/alertas/${encodeURIComponent(fincaId)}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+}
+
+/** Lista en una sola petición todas las alertas activas de las fincas accesibles al usuario. */
+export async function fetchTodasCalendarioAlertas(token: string): Promise<CalendarioCultivoAlerta[]> {
+  return requestJson<CalendarioCultivoAlerta[]>('/calendario/alertas', {
     headers: { Authorization: `Bearer ${token}` }
   });
 }
@@ -489,14 +496,6 @@ export async function updateFinca(token: string, id: string, finca: {
   });
 }
 
-/** Elimina una finca por su identificador. */
-export async function deleteFinca(token: string, id: string): Promise<void> {
-  await requestJson(`/fincas/${id}`, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` }
-  });
-}
-
 // ============================================================================
 // Zonas de cultivo
 // ============================================================================
@@ -523,11 +522,6 @@ export async function createZona(token: string, zona: {
   });
 }
 
-/** Elimina una zona de cultivo por su identificador. */
-export async function deleteZona(token: string, id: string): Promise<void> {
-  await requestJson(`/zonas/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
-}
-
 // ============================================================================
 // Recolecciones
 // ============================================================================
@@ -546,15 +540,6 @@ export async function createRecoleccion(token: string, recoleccion: Record<strin
   });
 }
 
-/** Actualiza una recolección existente (por ejemplo, avance de estado o kilos secos obtenidos). */
-export async function updateRecoleccion(token: string, id: string, recoleccion: Record<string, unknown>): Promise<ApiRecoleccionRow> {
-  return requestJson<ApiRecoleccionRow>(`/recolecciones/${id}`, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${token}` },
-    body: JSON.stringify(recoleccion)
-  });
-}
-
 // ============================================================================
 // Inventario
 // ============================================================================
@@ -562,24 +547,6 @@ export async function updateRecoleccion(token: string, id: string, recoleccion: 
 /** Obtiene los registros de inventario de cacao disponibles. */
 export async function fetchInventario(token: string): Promise<ApiInventarioRow[]> {
   return requestJson<ApiInventarioRow[]>('/inventario', { headers: { Authorization: `Bearer ${token}` } });
-}
-
-/** Crea un nuevo registro de producto en el inventario. */
-export async function createInventario(token: string, inventario: Record<string, unknown>): Promise<ApiInventarioRow> {
-  return requestJson<ApiInventarioRow>('/inventario', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: JSON.stringify(inventario)
-  });
-}
-
-/** Actualiza las cantidades, precio de referencia o datos de un registro de inventario. */
-export async function updateInventario(token: string, id: string, inventario: Record<string, unknown>): Promise<ApiInventarioRow> {
-  return requestJson<ApiInventarioRow>(`/inventario/${id}`, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${token}` },
-    body: JSON.stringify(inventario)
-  });
 }
 
 // ============================================================================
@@ -671,42 +638,32 @@ export interface ApiCacaoMarketForecast {
   historialReciente: ApiMarketHistoryPoint[];
 }
 
-/** Consulta el pronóstico diario del mercado del cacao (Bolsa NY + TRM + lógica asimétrica). */
+const MARKET_CACHE_TTL_MS = 5 * 60 * 1000;
+let marketForecastCache: { token: string; data: ApiCacaoMarketForecast; expiresAt: number } | null = null;
+let marketForecastInFlight: Promise<ApiCacaoMarketForecast> | null = null;
+
+/** Consulta el pronóstico diario del mercado del cacao con caché en memoria del cliente (5 min). */
 export async function fetchCacaoMarketForecast(
   token: string,
   force = false
 ): Promise<ApiCacaoMarketForecast> {
+  if (!force && marketForecastCache && marketForecastCache.token === token && Date.now() < marketForecastCache.expiresAt) {
+    return marketForecastCache.data;
+  }
+  if (!force && marketForecastInFlight) {
+    return marketForecastInFlight;
+  }
   const query = force ? '?force=1' : '';
-  return requestJson<ApiCacaoMarketForecast>(`/mercado/pronostico${query}`, {
+  const request = requestJson<ApiCacaoMarketForecast>(`/mercado/pronostico${query}`, {
     headers: {
       Authorization: `Bearer ${token}`
     }
+  }).then((data) => {
+    marketForecastCache = { token, data, expiresAt: Date.now() + MARKET_CACHE_TTL_MS };
+    return data;
+  }).finally(() => {
+    if (marketForecastInFlight === request) marketForecastInFlight = null;
   });
-}
-
-// ============================================================================
-// Sincronización de estado del espacio de trabajo
-// ============================================================================
-
-/** Carga útil genérica para guardar o recuperar el estado completo del espacio de trabajo. */
-export type WorkspaceStatePayload = Record<string, unknown>;
-
-/** Recupera el estado sincronizado del espacio de trabajo desde el backend. */
-export async function fetchWorkspaceState(token: string): Promise<WorkspaceStatePayload> {
-  return requestJson<WorkspaceStatePayload>('/state', {
-    headers: {
-      Authorization: `Bearer ${token}`
-    }
-  });
-}
-
-/** Guarda el estado completo del espacio de trabajo en el backend. */
-export async function saveWorkspaceState(token: string, payload: WorkspaceStatePayload): Promise<void> {
-  await requestJson('/state', {
-    method: 'PUT',
-    headers: {
-      Authorization: `Bearer ${token}`
-    },
-    body: JSON.stringify(payload)
-  });
+  if (!force) marketForecastInFlight = request;
+  return request;
 }

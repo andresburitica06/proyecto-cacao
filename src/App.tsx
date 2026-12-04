@@ -4,7 +4,7 @@
  * navegación entre módulos, asistente de voz y operaciones CRUD del sistema.
  */
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Accessibility, Info, Shield, X } from 'lucide-react';
 import { ActiveTab, Navbar } from './components/Navbar';
 import { VoiceAssistantBar } from './components/VoiceAssistantBar';
@@ -20,13 +20,16 @@ import { ProfileView } from './components/ProfileView';
 import { CultivationCalendarView } from './components/CultivationCalendarView';
 import { AsistenteCacaoChat } from './components/AsistenteCacaoChat';
 import {
-  createClienteComprador, createFinca, createInventario, createMovimientoCaja, createRecoleccion,
+  createClienteComprador, createFinca, createMovimientoCaja, createRecoleccion,
   createVenta, createZona, fetchAdminClients, fetchFincas,
-  fetchCalendarioAlertas, fetchInventario, fetchMovimientosCaja, fetchRecolecciones, fetchVentas, fetchZonas,
-  fetchClientesCompradores, resetUserPassword, updateFinca, updateInventario,
-  updateRecoleccion
+  fetchTodasCalendarioAlertas, fetchInventario, fetchMovimientosCaja, fetchRecolecciones, fetchVentas, fetchZonas,
+  fetchClientesCompradores, resetUserPassword, updateFinca
 } from './services/api';
 import type { ApiUserProfile } from './services/api';
+import {
+  mapAdminClientRow, mapApiCaja, mapApiCliente, mapApiFinca,
+  mapApiInventario, mapApiRecoleccion, mapApiVenta, mapApiZona, toApiFinca
+} from './utils/mappers';
 
 // Imágenes de fondo por módulo (Mockup)
 import bgInicioImg from './assets/images/bg_inicio_cacao_1795612273947.jpg';
@@ -58,55 +61,7 @@ import {
   Usuario
 } from './types';
 
-import { 
-  INITIAL_FINCAS, 
-  INITIAL_ZONAS, 
-  INITIAL_RECOLECCIONES, 
-  INITIAL_INVENTARIO, 
-  INITIAL_CLIENTES, 
-  INITIAL_VENTAS, 
-  INITIAL_CAJA 
-} from './data/initialData';
-
-// Transforma una fila devuelta por el endpoint administrativo de clientes al modelo Usuario
-const mapAdminClientRow = (row: {
-  id_usuario: number;
-  cedula: string;
-  nombre_completo: string;
-  telefono: string | null;
-  id_finca: number | null;
-  finca: string | null;
-}): Usuario => ({
-  id: String(row.id_usuario),
-  nombreCompleto: row.nombre_completo,
-  cedula: row.cedula,
-  celularWhatsApp: row.telefono || '',
-  nombreFincaVereda: row.finca || 'Sin finca asignada',
-  fincaId: row.id_finca ? String(row.id_finca) : undefined,
-  rol: 'productor',
-  fechaRegistro: new Date().toISOString().split('T')[0]
-});
-
 const profilePhotoStorageKey = (userId: string) => `cacao_profile_photo:${encodeURIComponent(userId)}`;
-
-// Restablece los estados principales del espacio de trabajo a los arreglos iniciales
-const resetWorkspaceState = (
-  setFincas: React.Dispatch<React.SetStateAction<Finca[]>>,
-  setZonas: React.Dispatch<React.SetStateAction<ZonaCultivo[]>>,
-  setRecolecciones: React.Dispatch<React.SetStateAction<Recoleccion[]>>,
-  setInventario: React.Dispatch<React.SetStateAction<ProductoInventario[]>>,
-  setClientes: React.Dispatch<React.SetStateAction<Cliente[]>>,
-  setVentas: React.Dispatch<React.SetStateAction<Venta[]>>,
-  setCaja: React.Dispatch<React.SetStateAction<MovimientoCaja[]>>
-) => {
-  setFincas(INITIAL_FINCAS);
-  setZonas(INITIAL_ZONAS);
-  setRecolecciones(INITIAL_RECOLECCIONES);
-  setInventario(INITIAL_INVENTARIO);
-  setClientes(INITIAL_CLIENTES);
-  setVentas(INITIAL_VENTAS);
-  setCaja(INITIAL_CAJA);
-};
 
 export default function App() {
   // La sesión dura mientras la pestaña esté abierta; sessionStorage se limpia al cerrarla
@@ -130,11 +85,9 @@ export default function App() {
     }
   });
 
-  // Token JWT de autenticación, lista de usuarios para el panel admin y bandera de carga inicial
+  // Token JWT de autenticación y lista de usuarios para el panel admin
   const [authToken, setAuthToken] = useState(() => sessionStorage.getItem('cacao_token') || '');
   const [adminUsers, setAdminUsers] = useState<Usuario[]>([]);
-  const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
-  const [fincasLoaded, setFincasLoaded] = useState(false);
   const [calendarAlerts, setCalendarAlerts] = useState<CalendarioCultivoAlerta[]>([]);
   const [calendarAlertsError, setCalendarAlertsError] = useState('');
   const [calendarRefreshKey, setCalendarRefreshKey] = useState(0);
@@ -142,39 +95,22 @@ export default function App() {
   const [footerModal, setFooterModal] = useState<'ayuda' | 'seguridad' | 'accesibilidad' | null>(null);
 
   // Estados principales del dominio cacaotero sincronizados con el backend
-  const [fincas, setFincas] = useState<Finca[]>(() => {
-    return INITIAL_FINCAS;
-  });
-
-  const [zonas, setZonas] = useState<ZonaCultivo[]>(() => {
-    return INITIAL_ZONAS;
-  });
-
-  const [recolecciones, setRecolecciones] = useState<Recoleccion[]>(() => {
-    return INITIAL_RECOLECCIONES;
-  });
-
-  const [inventario, setInventario] = useState<ProductoInventario[]>(() => {
-    return INITIAL_INVENTARIO;
-  });
-
-  const [clientes, setClientes] = useState<Cliente[]>(() => {
-    return INITIAL_CLIENTES;
-  });
-
-  const [ventas, setVentas] = useState<Venta[]>(() => {
-    return INITIAL_VENTAS;
-  });
-
-  const [caja, setCaja] = useState<MovimientoCaja[]>(() => {
-    return INITIAL_CAJA;
-  });
+  const [fincas, setFincas] = useState<Finca[]>([]);
+  const [zonas, setZonas] = useState<ZonaCultivo[]>([]);
+  const [recolecciones, setRecolecciones] = useState<Recoleccion[]>([]);
+  const [inventario, setInventario] = useState<ProductoInventario[]>([]);
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [ventas, setVentas] = useState<Venta[]>([]);
+  const [caja, setCaja] = useState<MovimientoCaja[]>([]);
 
   // Banderas para abrir modales de acceso rápido directamente desde el Dashboard
-  const [quickOpenHarvest, setQuickOpenHarvest] = useState(false);
   const [quickOpenSale, setQuickOpenSale] = useState(false);
   const [quickOpenExpense, setQuickOpenExpense] = useState(false);
   const [harvestView, setHarvestView] = useState<'registro' | 'calendario'>('registro');
+
+  const currentUserId = currentUser?.id ?? null;
+  const currentUserRole = currentUser?.rol ?? null;
+  const currentUserName = currentUser?.nombreCompleto ?? '';
 
   // Persiste o elimina la información del usuario activo en la sesión de esta pestaña
   useEffect(() => {
@@ -199,7 +135,6 @@ export default function App() {
     const handleInvalidSession = () => {
       setAuthToken('');
       setCurrentUser(null);
-      setWorkspaceLoaded(false);
       setActiveTab('auth');
       sessionStorage.removeItem('cacao_token');
       sessionStorage.removeItem('cacao_user');
@@ -219,159 +154,56 @@ export default function App() {
       .forEach((key) => localStorage.removeItem(key));
   }, []);
 
-  // Carga en paralelo zonas, recolecciones, inventario, clientes, ventas y caja desde MySQL
+  // Carga en paralelo fincas, zonas, recolecciones, inventario, clientes, ventas y caja desde MySQL.
+  // Depende solo de authToken y currentUserId para no recargar todo al editar foto o perfil.
   useEffect(() => {
-    if (!currentUser || !authToken) {
-      setWorkspaceLoaded(false);
+    if (!currentUserId || !authToken) {
+      setFincas([]);
       return;
     }
 
     let cancelled = false;
-    setWorkspaceLoaded(false);
     Promise.all([
+      fetchFincas(authToken),
       fetchZonas(authToken),
       fetchRecolecciones(authToken),
       fetchInventario(authToken),
       fetchClientesCompradores(authToken),
       fetchVentas(authToken),
       fetchMovimientosCaja(authToken)
-    ]).then(([zonasRows, recoleccionesRows, inventarioRows, clientesRows, ventasRows, cajaRows]) => {
+    ]).then(([fincasRows, zonasRows, recoleccionesRows, inventarioRows, clientesRows, ventasRows, cajaRows]) => {
       if (cancelled) return;
-      setZonas(zonasRows.map((row) => ({
-        id: String(row.id_zona),
-        fincaId: String(row.id_finca),
-        nombreZona: row.nombre_zona,
-        variedadCacao: row.variedad_cacao,
-        arbolesEstimados: Number(row.arboles_estimados),
-        hectareas: Number(row.hectareas),
-        anoSiembra: row.ano_siembra || undefined
-      })));
-      setRecolecciones(recoleccionesRows.map((row) => ({
-        id: String(row.id_recoleccion),
-        fincaId: String(row.id_finca),
-        zonaId: row.id_zona ? String(row.id_zona) : 'finca-general',
-        fecha: String(row.fecha_recoleccion).slice(0, 10),
-        kilosBaba: Number(row.kilos_baba),
-        rendimientoEstimadoSeco: Number(row.rendimiento_estimado_seco),
-        kilosSecoObtenidos: row.kilos_seco_obtenidos ? Number(row.kilos_seco_obtenidos) : undefined,
-        kilosMalEstado: Number(row.kilos_mal_estado || 0),
-        estadoProceso: row.estado_proceso === 'merma_mal_estado' ? 'seco_listo' : row.estado_proceso,
-        jornalesUtilizados: Number(row.jornales_utilizados),
-        responsable: row.responsable,
-        notas: row.notas || undefined
-      })));
-      setInventario(inventarioRows.map((row) => ({
-        id: String(row.id_inventario),
-        fincaId: String(row.id_finca),
-        tipoProducto: row.codigo_tipo_producto,
-        nombreProducto: row.nombre_producto,
-        cantidadKg: Number(row.cantidad_kg),
-        cantidadRecolectadaKg: Number(row.cantidad_recolectada_kg),
-        cantidadVendidaKg: Number(row.cantidad_vendida_kg),
-        estadoCalidad: row.estado_calidad,
-        precioRefKg: Number(row.precio_ref_kg),
-        ubicacionBodega: row.ubicacion_bodega,
-        fechaUltimaActualizacion: String(row.fecha_ultima_actualizacion).slice(0, 10)
-      })));
-      setClientes(clientesRows.map((row) => ({
-        id: String(row.id_cliente),
-        nombre: row.nombre,
-        documento: row.documento,
-        telefono: row.telefono || '',
-        tipoCliente: row.tipo_cliente,
-        municipio: row.municipio || 'Por completar'
-      })));
-      setVentas(ventasRows.map((row) => ({
-        id: String(row.id_venta),
-        clienteId: row.id_cliente ? String(row.id_cliente) : `venta-${row.id_venta}`,
-        clienteNombre: row.cliente_nombre_libre,
-        fincaId: String(row.id_finca),
-        fecha: String(row.fecha_venta).slice(0, 10),
-        tipoProducto: row.codigo_tipo_producto,
-        kilosVendidos: Number(row.kilos_vendidos),
-        precioPorKg: Number(row.precio_por_kg),
-        totalVenta: Number(row.total_venta),
-        estadoCalidad: row.estado_calidad_vendido,
-        estadoVenta: row.estado_pago === 'anulado' ? 'anulada' : 'confirmada',
-        metodoPago: row.metodo_pago,
-        pagado: row.estado_pago === 'pagado',
-        comprobanteNumero: row.comprobante_numero || undefined,
-        notas: row.notas || undefined,
-        ventaDirecta: typeof row.notas === 'string' && /venta directa/i.test(row.notas)
-      })));
-      setCaja(cajaRows.map((row) => ({
-        id: String(row.id_movimiento_caja),
-        fecha: String(row.fecha_caja),
-        tipo: row.tipo,
-        concepto: row.concepto,
-        monto: Number(row.monto),
-        categoria: row.categoria,
-        referenciaId: row.referencia || undefined,
-        registradoPor: 'Sistema MySQL'
-      })));
+      setFincas(fincasRows.map((row) => mapApiFinca(row, currentUserName)));
+      setZonas(zonasRows.map(mapApiZona));
+      setRecolecciones(recoleccionesRows.map(mapApiRecoleccion));
+      setInventario(inventarioRows.map(mapApiInventario));
+      setClientes(clientesRows.map(mapApiCliente));
+      setVentas(ventasRows.map((row) => mapApiVenta(row)));
+      setCaja(cajaRows.map((row) => mapApiCaja(row)));
     }).catch((error) => {
       if (!cancelled && !(error instanceof Error && error.message.toLowerCase().includes('sesión inválida'))) {
         window.alert(error instanceof Error ? error.message : 'No fue posible cargar los datos desde MySQL.');
       }
-    }).finally(() => {
-      if (!cancelled) setWorkspaceLoaded(true);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [authToken, currentUser]);
+  }, [authToken, currentUserId]);
 
-  // Carga el listado de fincas visibles para el usuario autenticado
+  // Carga en una sola petición todas las alertas del calendario para las fincas accesibles.
   useEffect(() => {
-    if (!authToken || !currentUser) {
-      setFincasLoaded(false);
-      setFincas([]);
-      return;
-    }
-    let cancelled = false;
-    setFincasLoaded(false);
-    fetchFincas(authToken)
-      .then((rows) => {
-        if (cancelled) return;
-        setFincas(rows.map((row) => ({
-          id: String(row.id_finca),
-          nombre: row.nombre,
-          propietario: row.propietario || currentUser.nombreCompleto || 'Sin propietario',
-          vereda: row.vereda || 'Por completar',
-          municipio: row.municipio || 'Por completar',
-          hectareasTotal: Number(row.hectareas_total),
-          hectareasCacao: Number(row.hectareas_cacao),
-          codigoPredial: row.codigo_predial || undefined,
-          imagen: row.imagen || undefined,
-          esTecnificada: Boolean(row.tecnificada),
-          nivelTecnificacion: row.nivel_tecnificacion || undefined,
-          fechaRegistro: String(row.creado_en).slice(0, 10)
-        })));
-        setFincasLoaded(true);
-      })
-      .catch((error) => {
-        if (!cancelled && !(error instanceof Error && error.message.toLowerCase().includes('sesión inválida'))) {
-          setFincasLoaded(false);
-          window.alert(error instanceof Error ? error.message : 'No fue posible cargar las fincas.');
-        }
-      });
-    return () => { cancelled = true; };
-  }, [authToken, currentUser]);
-
-  // Mantiene el badge y los avisos actualizados para todas las fincas accesibles.
-  useEffect(() => {
-    if (!authToken || !currentUser || !fincasLoaded) {
+    if (!authToken || !currentUserId) {
       setCalendarAlerts([]);
       setCalendarAlertsError('');
       return;
     }
 
     let cancelled = false;
-    Promise.all(fincas.map((farm) => fetchCalendarioAlertas(authToken, farm.id)))
-      .then((alertsByFarm) => {
+    fetchTodasCalendarioAlertas(authToken)
+      .then((alerts) => {
         if (cancelled) return;
-        setCalendarAlerts(alertsByFarm.flat());
+        setCalendarAlerts(alerts);
         setCalendarAlertsError('');
         setTomorrowNoticeDismissed(false);
       })
@@ -382,11 +214,11 @@ export default function App() {
       });
 
     return () => { cancelled = true; };
-  }, [authToken, calendarRefreshKey, currentUser, fincas, fincasLoaded]);
+  }, [authToken, calendarRefreshKey, currentUserId]);
 
   // Carga el directorio de productores únicamente cuando el usuario tiene rol de administrador
   useEffect(() => {
-    if (!currentUser || currentUser.rol !== 'admin' || !authToken) {
+    if (!currentUserId || currentUserRole !== 'admin' || !authToken) {
       setAdminUsers([]);
       return;
     }
@@ -403,7 +235,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [currentUser, authToken]);
+  }, [authToken, currentUserId, currentUserRole]);
 
   // Manejadores de autenticación (inicio de sesión, registro y cierre de sesión)
   const handleLoginSuccess = (user: Usuario, token: string) => {
@@ -463,41 +295,12 @@ export default function App() {
     sessionStorage.setItem('cacao_user', JSON.stringify(updatedUser));
   };
 
-  // Funciones auxiliares de mapeo entre el modelo Finca del frontend y el formato de la API
-  const toApiFinca = (finca: Omit<Finca, 'id' | 'fechaRegistro'>) => ({
-    nombre: String(finca.nombre || '').trim(),
-    propietario: String(finca.propietario || '').trim(),
-    vereda: String(finca.vereda || '').trim(),
-    municipio: String(finca.municipio || '').trim(),
-    hectareasTotal: finca.hectareasTotal,
-    hectareasCacao: finca.hectareasCacao,
-    codigoPredial: finca.codigoPredial,
-    imagen: finca.imagen,
-    tecnificada: finca.esTecnificada,
-    nivelTecnificacion: finca.nivelTecnificacion
-  });
-
-  const mapApiFinca = (row: Awaited<ReturnType<typeof fetchFincas>>[number]): Finca => ({
-    id: String(row.id_finca),
-    nombre: row.nombre,
-    propietario: row.propietario || currentUser?.nombreCompleto || 'Sin propietario',
-    vereda: row.vereda || 'Por completar',
-    municipio: row.municipio || 'Por completar',
-    hectareasTotal: Number(row.hectareas_total),
-    hectareasCacao: Number(row.hectareas_cacao),
-    codigoPredial: row.codigo_predial || undefined,
-    imagen: row.imagen || undefined,
-    esTecnificada: Boolean(row.tecnificada),
-    nivelTecnificacion: row.nivel_tecnificacion || undefined,
-    fechaRegistro: String(row.creado_en).slice(0, 10)
-  });
-
   // Crea una nueva finca en la API y la agrega al inicio del estado local
   const handleAddFinca = async (newFincaData: Omit<Finca, 'id' | 'fechaRegistro'>) => {
     if (!authToken) return false;
     try {
       const row = await createFinca(authToken, toApiFinca(newFincaData));
-      setFincas(prev => [mapApiFinca(row), ...prev]);
+      setFincas(prev => [mapApiFinca(row, currentUserName), ...prev]);
       return true;
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'No fue posible guardar la finca.');
@@ -510,15 +313,7 @@ export default function App() {
     if (!authToken) return;
     try {
       const row = await createZona(authToken, newZonaData);
-      setZonas(prev => [...prev, {
-        id: String(row.id_zona),
-        fincaId: String(row.id_finca),
-        nombreZona: row.nombre_zona,
-        variedadCacao: row.variedad_cacao,
-        arbolesEstimados: Number(row.arboles_estimados),
-        hectareas: Number(row.hectareas),
-        anoSiembra: row.ano_siembra || undefined
-      }]);
+      setZonas(prev => [...prev, mapApiZona(row)]);
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'No fue posible guardar el lote.');
     }
@@ -542,127 +337,20 @@ export default function App() {
         responsable: newRecData.responsable,
         notas: newRecData.notas
       });
-      setRecolecciones(prev => [{
-        id: String(row.id_recoleccion),
-        fincaId: String(row.id_finca),
-        zonaId: row.id_zona ? String(row.id_zona) : 'finca-general',
-        fecha: String(row.fecha_recoleccion).slice(0, 10),
-        kilosBaba: Number(row.kilos_baba),
-        rendimientoEstimadoSeco: Number(row.rendimiento_estimado_seco),
-        kilosSecoObtenidos: row.kilos_seco_obtenidos ? Number(row.kilos_seco_obtenidos) : undefined,
-        kilosMalEstado: Number(row.kilos_mal_estado || 0),
-        estadoProceso: row.estado_proceso === 'merma_mal_estado' ? 'seco_listo' : row.estado_proceso,
-        jornalesUtilizados: Number(row.jornales_utilizados),
-        responsable: row.responsable,
-        notas: row.notas || undefined
-      }, ...(Array.isArray(prev) ? prev : [])]);
+      setRecolecciones(prev => [mapApiRecoleccion(row), ...(Array.isArray(prev) ? prev : [])]);
       const invRows = await fetchInventario(authToken);
-      setInventario(invRows.map((inv) => ({
-        id: String(inv.id_inventario),
-        fincaId: String(inv.id_finca),
-        tipoProducto: inv.codigo_tipo_producto,
-        nombreProducto: inv.nombre_producto,
-        cantidadKg: Number(inv.cantidad_kg),
-        cantidadRecolectadaKg: Number(inv.cantidad_recolectada_kg),
-        cantidadVendidaKg: Number(inv.cantidad_vendida_kg),
-        estadoCalidad: inv.estado_calidad,
-        precioRefKg: Number(inv.precio_ref_kg),
-        ubicacionBodega: inv.ubicacion_bodega,
-        fechaUltimaActualizacion: String(inv.fecha_ultima_actualizacion).slice(0, 10)
-      })));
+      setInventario(invRows.map(mapApiInventario));
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'No fue posible guardar la cosecha.');
     }
   };
 
-  // Actualiza los datos o estado de proceso de una recolección existente
-  const handleUpdateRecoleccion = async (id: string, changes: Partial<Omit<Recoleccion, 'id'>>) => {
-    if (!authToken) return;
-    const current = recolecciones.find(rec => rec.id === id);
-    if (!current) return;
-    const updated = { ...current, ...changes };
-    try {
-      await updateRecoleccion(authToken, id, {
-        kilosBaba: updated.kilosBaba,
-        rendimientoEstimadoSeco: updated.rendimientoEstimadoSeco,
-        kilosSecoObtenidos: updated.kilosSecoObtenidos,
-        kilosMalEstado: updated.kilosMalEstado || 0,
-        estadoProceso: updated.estadoProceso,
-        tecnificada: false,
-        jornalesUtilizados: updated.jornalesUtilizados,
-        responsable: updated.responsable,
-        notas: updated.notas
-      });
-      setRecolecciones(prev => prev.map(rec => rec.id === id ? updated : rec));
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible actualizar la cosecha.');
-    }
-  };
-
-  // Elimina una recolección del estado local
-  const handleDeleteRecoleccion = (id: string) => {
-    setRecolecciones(prev => (Array.isArray(prev) ? prev : []).filter(rec => rec.id !== id));
-  };
-
-  // Actualiza rápidamente la cantidad en kilogramos de un producto en inventario
-  const handleUpdateInventario = async (id: string, nuevaCantidadKg: number) => {
-    if (!authToken) return;
-    const current = inventario.find(item => item.id === id);
-    if (!current) return;
-    try {
-      await updateInventario(authToken, id, {
-        cantidadKg: nuevaCantidadKg,
-        precioRefKg: current.precioRefKg,
-        nombreProducto: current.nombreProducto,
-        ubicacionBodega: current.ubicacionBodega
-      });
-      setInventario(prev => prev.map(item => item.id === id ? { ...item, cantidadKg: nuevaCantidadKg } : item));
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible actualizar el inventario.');
-    }
-  };
-
-  // Actualiza los datos completos de un producto del inventario
-  const handleUpdateProductoInventario = async (id: string, cambios: Omit<ProductoInventario, 'id' | 'fincaId' | 'fechaUltimaActualizacion'>) => {
-    if (!authToken) return;
-    try {
-      await updateInventario(authToken, id, {
-        cantidadKg: cambios.cantidadKg,
-        precioRefKg: cambios.precioRefKg,
-        nombreProducto: cambios.nombreProducto,
-        ubicacionBodega: cambios.ubicacionBodega
-      });
-      setInventario(prev => prev.map(item => item.id === id ? {
-        ...item,
-        ...cambios,
-        fechaUltimaActualizacion: new Date().toISOString().split('T')[0]
-      } : item));
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible actualizar el producto.');
-    }
-  };
-
-  // Edita una finca en la API y recarga el listado actualizado desde el servidor
+  // Edita una finca en la API y actualiza el estado local con la respuesta
   const handleUpdateFinca = async (id: string, cambios: Omit<Finca, 'id' | 'fechaRegistro'>) => {
     if (!authToken) return;
     try {
       const row = await updateFinca(authToken, id, toApiFinca(cambios));
-      setFincas(prev => prev.map(finca => finca.id === id ? {
-        ...finca,
-        nombre: row.nombre,
-        propietario: row.propietario || cambios.propietario,
-        vereda: row.vereda || cambios.vereda,
-        municipio: row.municipio || cambios.municipio,
-        hectareasTotal: Number(row.hectareas_total),
-        hectareasCacao: Number(row.hectareas_cacao),
-        codigoPredial: row.codigo_predial || cambios.codigoPredial,
-        imagen: row.imagen || cambios.imagen,
-        esTecnificada: Boolean(row.tecnificada),
-        nivelTecnificacion: row.nivel_tecnificacion || cambios.nivelTecnificacion
-      } : finca));
-
-      const rows = await fetchFincas(authToken);
-      setFincas(rows.map(mapApiFinca));
+      setFincas(prev => prev.map(finca => finca.id === id ? mapApiFinca(row, cambios.propietario || currentUserName) : finca));
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'No fue posible actualizar la finca.');
     }
@@ -678,38 +366,6 @@ export default function App() {
       setAdminUsers(rows.map(mapAdminClientRow));
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'No fue posible actualizar la contraseña.');
-    }
-  };
-
-  // Crea un nuevo registro de producto en el inventario de bodega
-  const handleAddProductoInventario = async (prodData: Omit<ProductoInventario, 'id' | 'fechaUltimaActualizacion'>) => {
-    if (!authToken) return;
-    try {
-      const row = await createInventario(authToken, {
-        fincaId: prodData.fincaId,
-        tipoProducto: prodData.tipoProducto,
-        nombreProducto: prodData.nombreProducto,
-        estadoCalidad: prodData.estadoCalidad || 'buen_estado',
-        cantidadRecolectadaKg: prodData.cantidadRecolectadaKg || prodData.cantidadKg,
-        cantidadKg: prodData.cantidadKg,
-        precioRefKg: prodData.precioRefKg,
-        ubicacionBodega: prodData.ubicacionBodega
-      });
-      setInventario(prev => [{
-        id: String(row.id_inventario),
-        fincaId: String(row.id_finca),
-        tipoProducto: row.codigo_tipo_producto,
-        nombreProducto: row.nombre_producto,
-        cantidadKg: Number(row.cantidad_kg),
-        cantidadRecolectadaKg: Number(row.cantidad_recolectada_kg),
-        cantidadVendidaKg: Number(row.cantidad_vendida_kg),
-        estadoCalidad: row.estado_calidad,
-        precioRefKg: Number(row.precio_ref_kg),
-        ubicacionBodega: row.ubicacion_bodega,
-        fechaUltimaActualizacion: String(row.fecha_ultima_actualizacion).slice(0, 10)
-      }, ...prev]);
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible guardar el inventario.');
     }
   };
 
@@ -732,24 +388,7 @@ export default function App() {
         ventaDirecta: Boolean(ventaData.ventaDirecta),
         notas: ventaData.notas
       });
-      const newVenta: Venta = {
-        id: String(row.id_venta),
-        clienteId: row.id_cliente ? String(row.id_cliente) : `venta-${row.id_venta}`,
-        clienteNombre: row.cliente_nombre_libre,
-        fincaId: String(row.id_finca),
-        fecha: String(row.fecha_venta).slice(0, 10),
-        tipoProducto: row.codigo_tipo_producto,
-        kilosVendidos: Number(row.kilos_vendidos),
-        precioPorKg: Number(row.precio_por_kg),
-        totalVenta: Number(row.total_venta),
-        estadoCalidad: row.estado_calidad_vendido,
-        estadoVenta: row.estado_pago === 'anulado' ? 'anulada' : 'confirmada',
-        metodoPago: row.metodo_pago,
-        pagado: row.estado_pago === 'pagado',
-        comprobanteNumero: row.comprobante_numero || undefined,
-        notas: row.notas || undefined,
-        ventaDirecta: Boolean(ventaData.ventaDirecta) || (typeof row.notas === 'string' && /venta directa/i.test(row.notas))
-      };
+      const newVenta = mapApiVenta(row, ventaData.ventaDirecta);
       setVentas(prev => [newVenta, ...prev]);
       if (!ventaData.ventaDirecta) {
         setInventario(prev => prev.map(item =>
@@ -767,6 +406,7 @@ export default function App() {
       if (ventaData.pagado) {
         setCaja(prev => [{
           id: `caja-${row.id_venta}`,
+          fincaId: ventaData.fincaId,
           fecha: ventaData.fecha,
           tipo: 'ingreso',
           concepto: ventaData.ventaDirecta
@@ -787,7 +427,7 @@ export default function App() {
   const handleAddGastoCaja = async (movData: Omit<MovimientoCaja, 'id'>) => {
     if (!authToken) return;
     try {
-      const fincaId = fincasVisibles[0]?.id;
+      const fincaId = fincas[0]?.id;
       if (!fincaId) return;
       const row = await createMovimientoCaja(authToken, {
         fincaId: Number(fincaId),
@@ -798,16 +438,7 @@ export default function App() {
         monto: movData.monto,
         referencia: movData.referenciaId
       });
-      setCaja(prev => [{
-        id: String(row.id_movimiento_caja),
-        fecha: String(row.fecha_caja),
-        tipo: row.tipo,
-        concepto: row.concepto,
-        monto: Number(row.monto),
-        categoria: row.categoria,
-        referenciaId: row.referencia || undefined,
-        registradoPor: movData.registradoPor
-      }, ...prev]);
+      setCaja(prev => [mapApiCaja(row, movData.registradoPor), ...prev]);
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'No fue posible guardar el movimiento.');
     }
@@ -824,48 +455,46 @@ export default function App() {
         tipoCliente: clienteData.tipoCliente,
         municipio: clienteData.municipio
       });
-      setClientes(prev => [...prev, {
-        id: String(row.id_cliente),
-        nombre: row.nombre,
-        documento: row.documento,
-        telefono: row.telefono || '',
-        tipoCliente: row.tipo_cliente,
-        municipio: row.municipio || 'Por completar'
-      }]);
+      setClientes(prev => [...prev, mapApiCliente(row)]);
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'No fue posible guardar el cliente.');
     }
   };
 
   // Cada productor trabaja únicamente con su finca. El administrador conserva la vista global.
-  const isAdmin = currentUser?.rol === 'admin';
-  const fincaIdActual = currentUser?.fincaId;
-  const fincasVisibles = fincas;
-  const zonasVisibles = zonas;
-  const recoleccionesVisibles = recolecciones;
-  const inventarioVisible = inventario;
-  const ventasVisibles = ventas;
-  const cajaVisible = caja;
+  const isAdmin = currentUserRole === 'admin';
 
-  // Cálculo de totales globales visibles: kilos disponibles por vender (cosechado - vendido) y saldo neto de caja
-  const kilosCosechasListas = recoleccionesVisibles
-    .filter((rec) => rec.estadoProceso === 'seco_listo')
-    .reduce(
-      (acc, curr) =>
-        acc +
-        (curr.kilosSecoObtenidos ?? curr.rendimientoEstimadoSeco ?? curr.kilosBaba ?? 0) +
-        (curr.kilosMalEstado || 0),
-      0
-    );
-  const kilosVendidosConfirmados = ventasVisibles
-    .filter((v) => v.estadoVenta !== 'anulada')
-    .reduce((acc, v) => acc + (v.kilosVendidos || 0), 0);
-  const totalKilosInventario = Math.max(0, Math.round((kilosCosechasListas - kilosVendidosConfirmados) * 10) / 10);
-  const cajaIngresos = cajaVisible.filter(c => c.tipo === 'ingreso').reduce((a, b) => a + b.monto, 0);
-  const cajaEgresos = cajaVisible.filter(c => c.tipo === 'egreso').reduce((a, b) => a + b.monto, 0);
-  const cajaSaldoDia = cajaIngresos - cajaEgresos;
-  const tomorrowAlerts = calendarAlerts.filter(
-    (alert) => alert.prioridad_alerta === 'manana' || Number(alert.dias_restantes) === 1
+  // Totales globales memoizados para evitar recálculos al cambiar de pestaña o abrir modales
+  const totalKilosInventario = useMemo(() => {
+    const kilosCosechasListas = recolecciones
+      .filter((rec) => rec.estadoProceso === 'seco_listo')
+      .reduce(
+        (acc, curr) =>
+          acc +
+          (curr.kilosSecoObtenidos ?? curr.rendimientoEstimadoSeco ?? curr.kilosBaba ?? 0) +
+          (curr.kilosMalEstado || 0),
+        0
+      );
+    const kilosVendidosConfirmados = ventas
+      .filter((v) => v.estadoVenta !== 'anulada' && !v.ventaDirecta)
+      .reduce((acc, v) => acc + (v.kilosVendidos || 0), 0);
+    return Math.max(0, Math.round((kilosCosechasListas - kilosVendidosConfirmados) * 10) / 10);
+  }, [recolecciones, ventas]);
+
+  const cajaSaldoDia = useMemo(() => {
+    let saldo = 0;
+    for (const mov of caja) {
+      saldo += mov.tipo === 'ingreso' ? mov.monto : -mov.monto;
+    }
+    return saldo;
+  }, [caja]);
+
+  const tomorrowAlerts = useMemo(
+    () =>
+      calendarAlerts.filter(
+        (alert) => alert.prioridad_alerta === 'manana' || Number(alert.dias_restantes) === 1
+      ),
+    [calendarAlerts]
   );
 
   // Textos para el asistente de voz por pestaña
@@ -1048,8 +677,8 @@ export default function App() {
         {activeTab === 'recoleccion' && harvestView === 'calendario' && (
           <CultivationCalendarView
             token={authToken}
-            fincas={fincasVisibles}
-            zonas={zonasVisibles}
+            fincas={fincas}
+            zonas={zonas}
             defaultFincaId={currentUser.fincaId}
             onCalendarChanged={() => setCalendarRefreshKey((key) => key + 1)}
           />
@@ -1059,11 +688,11 @@ export default function App() {
         {activeTab === 'dashboard' && (
           <DashboardView
             authToken={authToken}
-            fincas={fincasVisibles}
-            inventario={inventarioVisible}
-            caja={cajaVisible}
-            recolecciones={recoleccionesVisibles}
-            ventas={ventasVisibles}
+            fincas={fincas}
+            inventario={inventario}
+            caja={caja}
+            recolecciones={recolecciones}
+            ventas={ventas}
             totalKilosInventario={totalKilosInventario}
             setActiveTab={setActiveTab}
             onOpenQuickHarvestModal={() => {
@@ -1085,11 +714,10 @@ export default function App() {
         {/* Módulo de gestión de fincas y lotes de cultivo */}
         {activeTab === 'fincas' && (
           <FincasView
-            fincas={fincasVisibles}
-            zonas={zonasVisibles}
+            fincas={fincas}
+            zonas={zonas}
             onAddFinca={handleAddFinca}
             onUpdateFinca={handleUpdateFinca}
-            canAddFinca={true}
             defaultPropietario={currentUser?.nombreCompleto || ''}
             onAddZona={handleAddZona}
           />
@@ -1098,28 +726,21 @@ export default function App() {
         {/* Módulo de registro y seguimiento de recolecciones */}
         {activeTab === 'recoleccion' && harvestView === 'registro' && (
           <RecoleccionView
-            fincas={fincasVisibles}
-            zonas={zonasVisibles}
-            recolecciones={recoleccionesVisibles}
+            fincas={fincas}
+            zonas={zonas}
             onAddRecoleccion={handleAddRecoleccion}
             onGoToFincas={() => setActiveTab('fincas')}
             defaultResponsable={currentUser?.nombreCompleto || ''}
-            onUpdateRecoleccion={handleUpdateRecoleccion}
           />
         )}
 
         {/* Módulo de historial e inventario de cacao */}
         {activeTab === 'inventario' && (
           <InventarioView
-            fincas={fincasVisibles}
-            zonas={zonasVisibles}
-            recolecciones={recoleccionesVisibles}
-            inventario={inventarioVisible}
-            ventas={ventasVisibles}
-            onUpdateRecoleccion={handleUpdateRecoleccion}
-            onUpdateInventario={handleUpdateInventario}
-            onUpdateProductoInventario={handleUpdateProductoInventario}
-            onAddProductoInventario={handleAddProductoInventario}
+            fincas={fincas}
+            zonas={zonas}
+            recolecciones={recolecciones}
+            ventas={ventas}
           />
         )}
 
@@ -1127,11 +748,11 @@ export default function App() {
         {activeTab === 'ventas_caja' && (
           <VentasCajaView
             authToken={authToken}
-            fincas={fincasVisibles}
+            fincas={fincas}
             clientes={clientes}
-            ventas={ventasVisibles}
-            recolecciones={recoleccionesVisibles}
-            caja={cajaVisible}
+            ventas={ventas}
+            recolecciones={recolecciones}
+            caja={caja}
             onAddVenta={handleAddVenta}
             onAddGastoCaja={handleAddGastoCaja}
             onAddCliente={handleAddCliente}
@@ -1272,7 +893,7 @@ export default function App() {
 
       <AsistenteCacaoChat
         token={authToken}
-        fincas={fincasVisibles}
+        fincas={fincas}
         defaultFincaId={currentUser.fincaId ? String(currentUser.fincaId) : null}
       />
     </div>
