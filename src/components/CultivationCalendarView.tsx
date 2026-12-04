@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Plus, Trash2, X } from 'lucide-react';
 import {
   completeCalendarioCultivo,
   createCalendarioCultivo,
@@ -78,6 +78,7 @@ export const CultivationCalendarView: React.FC<CultivationCalendarViewProps> = (
   const [saving, setSaving] = useState(false);
   const [workingEventId, setWorkingEventId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [laborType, setLaborType] = useState<TipoLaborCultivo>('abonado');
   const [zoneId, setZoneId] = useState('');
@@ -161,6 +162,27 @@ export const CultivationCalendarView: React.FC<CultivationCalendarViewProps> = (
     setVisibleMonth((month) => new Date(month.getFullYear(), month.getMonth() + amount, 1));
   };
 
+  const openCreateModal = (date: string) => {
+    setStartDate(date);
+    setError('');
+    setIsCreateModalOpen(true);
+  };
+
+  const closeCreateModal = () => {
+    if (saving) return;
+    setIsCreateModalOpen(false);
+    setError('');
+  };
+
+  useEffect(() => {
+    if (!isCreateModalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) closeCreateModal();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isCreateModalOpen, saving]);
+
   const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedFarmId) {
@@ -189,6 +211,7 @@ export const CultivationCalendarView: React.FC<CultivationCalendarViewProps> = (
       setStartDate(todayLocal());
       setFrequency('');
       setNotes('');
+      setIsCreateModalOpen(false);
       setRefreshKey((current) => current + 1);
       onCalendarChanged();
     } catch (createError: unknown) {
@@ -274,8 +297,11 @@ export const CultivationCalendarView: React.FC<CultivationCalendarViewProps> = (
       <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white/95 shadow-sm" aria-label="Calendario mensual de labores">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <CalendarDays className="h-6 w-6 text-emerald-800" />
+          <div>
             <h3 className="text-xl font-black capitalize text-stone-900">{monthLabel}</h3>
+            <p className="text-xs text-stone-600">Selecciona un día para programar una labor.</p>
+          </div>
+          <CalendarDays className="h-6 w-6 text-emerald-800" />
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => navigateMonth(-1)} aria-label="Mes anterior" className="rounded-lg border border-stone-300 p-2 text-stone-700 hover:bg-stone-100">
@@ -310,11 +336,21 @@ export const CultivationCalendarView: React.FC<CultivationCalendarViewProps> = (
                       inVisibleMonth ? 'bg-white' : 'bg-stone-100 text-stone-400'
                     } ${isToday ? 'ring-2 ring-inset ring-emerald-600' : ''}`}
                   >
-                    <div className={`mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                      isToday ? 'bg-emerald-800 text-white' : inVisibleMonth ? 'text-stone-700' : 'text-stone-400'
-                    }`}>
-                      {date.getDate()}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openCreateModal(key)}
+                      disabled={!selectedFarm || loading}
+                      aria-label={`Programar labor para el ${formatDate(key)}`}
+                      title={`Programar labor para el ${formatDate(key)}`}
+                      className="mb-1 flex w-full items-center justify-between rounded-md px-1 py-0.5 text-left hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed"
+                    >
+                      <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                        isToday ? 'bg-emerald-800 text-white' : inVisibleMonth ? 'text-stone-700' : 'text-stone-400'
+                      }`}>
+                        {date.getDate()}
+                      </span>
+                      <Plus className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                    </button>
                     <div className="space-y-1">
                       {dayEvents.slice(0, 3).map((event) => (
                         <button
@@ -349,11 +385,89 @@ export const CultivationCalendarView: React.FC<CultivationCalendarViewProps> = (
         </div>
       </section>
 
-      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-4 font-medium text-rose-800" role="alert">{error}</p>}
+      {error && !isCreateModalOpen && <p className="rounded-xl border border-rose-200 bg-rose-50 p-4 font-medium text-rose-800" role="alert">{error}</p>}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.3fr)]">
-        <form onSubmit={handleCreate} className="space-y-4 rounded-2xl border border-stone-200 bg-white/95 p-5 shadow-sm sm:p-6">
-          <h3 className="flex items-center gap-2 text-xl font-black text-stone-900"><Plus className="h-5 w-5 text-emerald-700" /> Programar labor</h3>
+      <section className="space-y-4 rounded-2xl border border-stone-200 bg-white/95 p-5 shadow-sm sm:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-xl font-black text-stone-900">Labores programadas</h3>
+          <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-900">{events.length}</span>
+        </div>
+
+        {loading ? (
+          <p className="rounded-xl bg-stone-50 p-4 text-stone-600" role="status">Cargando calendario…</p>
+        ) : events.length === 0 ? (
+          <p className="rounded-xl bg-stone-50 p-4 text-stone-600">No hay labores programadas para {selectedFarm?.nombre || 'esta finca'}.</p>
+        ) : (
+          <ul className="space-y-3">
+            {events.map((event) => {
+              const pending = event.estado === 'pendiente';
+              const busy = workingEventId === String(event.id_evento);
+              return (
+                <li id={`calendar-event-${event.id_evento}`} key={String(event.id_evento)} className="scroll-mt-24 rounded-xl border border-stone-200 p-4">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row">
+                    <div className="min-w-0">
+                      <p className="font-black text-stone-900">{event.titulo}</p>
+                      <p className="text-sm text-stone-600">
+                        {laborTypes.find((labor) => labor.value === event.tipo_labor)?.label || event.tipo_labor}
+                        {event.nombre_zona ? ` · ${event.nombre_zona}` : ' · Toda la finca'}
+                      </p>
+                      <p className="mt-2 flex items-center gap-1 text-sm font-semibold text-emerald-900">
+                        <Clock3 className="h-4 w-4" /> Próxima: {formatDate(event.proxima_fecha)}
+                      </p>
+                      <p className="text-xs text-stone-600">
+                        {event.frecuencia_dias ? `Cada ${event.frecuencia_dias} días` : 'Sin repetición'}
+                        {' · '}Aviso {event.notificar_dias_antes} día(s) antes
+                        {' · '}<span className={pending ? 'text-amber-800' : 'text-emerald-800'}>{event.estado}</span>
+                      </p>
+                      {event.notas && <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">{event.notas}</p>}
+                    </div>
+                    <div className="flex shrink-0 gap-2 sm:flex-col">
+                      {pending && (
+                        <button type="button" onClick={() => handleComplete(event.id_evento)} disabled={busy} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60" title="Marcar como completada">
+                          <CheckCircle2 className="h-4 w-4" /> Completar
+                        </button>
+                      )}
+                      <button type="button" onClick={() => handleDelete(event.id_evento)} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-rose-300 px-3 py-2 text-sm font-bold text-rose-800 hover:bg-rose-50 disabled:opacity-60" title="Eliminar labor">
+                        <Trash2 className="h-4 w-4" /> Eliminar
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {isCreateModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeCreateModal();
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="calendar-create-title"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7"
+          >
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h3 id="calendar-create-title" className="flex items-center gap-2 text-xl font-black text-stone-900">
+                <Plus className="h-5 w-5 text-emerald-700" /> Programar labor
+              </h3>
+              <button
+                type="button"
+                onClick={closeCreateModal}
+                disabled={saving}
+                aria-label="Cerrar formulario"
+                className="rounded-lg p-2 text-stone-600 hover:bg-stone-100 disabled:opacity-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreate} className="space-y-4">
           {!selectedFarm && <p className="text-sm text-stone-600">Crea o asigna una finca antes de programar labores.</p>}
 
           <div>
@@ -399,63 +513,17 @@ export const CultivationCalendarView: React.FC<CultivationCalendarViewProps> = (
           </div>
 
           <p className="text-xs text-stone-600">Se mostrará un aviso 1 día antes de la fecha programada.</p>
+          {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-800" role="alert">{error}</p>}
+          <button type="button" onClick={closeCreateModal} disabled={saving} className="w-full rounded-xl border border-stone-300 px-4 py-3 font-bold text-stone-700 hover:bg-stone-100 disabled:opacity-60">
+            Cancelar
+          </button>
           <button type="submit" className="w-full rounded-xl bg-emerald-800 px-4 py-3 font-black text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60" disabled={!selectedFarm || saving}>
             {saving ? 'Guardando…' : 'Programar labor'}
           </button>
-        </form>
-
-        <section className="space-y-4 rounded-2xl border border-stone-200 bg-white/95 p-5 shadow-sm sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-xl font-black text-stone-900">Labores programadas</h3>
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-900">{events.length}</span>
-          </div>
-
-          {loading ? (
-            <p className="rounded-xl bg-stone-50 p-4 text-stone-600" role="status">Cargando calendario…</p>
-          ) : events.length === 0 ? (
-            <p className="rounded-xl bg-stone-50 p-4 text-stone-600">No hay labores programadas para {selectedFarm?.nombre || 'esta finca'}.</p>
-          ) : (
-            <ul className="space-y-3">
-              {events.map((event) => {
-                const pending = event.estado === 'pendiente';
-                const busy = workingEventId === String(event.id_evento);
-                return (
-                  <li id={`calendar-event-${event.id_evento}`} key={String(event.id_evento)} className="scroll-mt-24 rounded-xl border border-stone-200 p-4">
-                    <div className="flex flex-col justify-between gap-3 sm:flex-row">
-                      <div className="min-w-0">
-                        <p className="font-black text-stone-900">{event.titulo}</p>
-                        <p className="text-sm text-stone-600">
-                          {laborTypes.find((labor) => labor.value === event.tipo_labor)?.label || event.tipo_labor}
-                          {event.nombre_zona ? ` · ${event.nombre_zona}` : ' · Toda la finca'}
-                        </p>
-                        <p className="mt-2 flex items-center gap-1 text-sm font-semibold text-emerald-900">
-                          <Clock3 className="h-4 w-4" /> Próxima: {formatDate(event.proxima_fecha)}
-                        </p>
-                        <p className="text-xs text-stone-600">
-                          {event.frecuencia_dias ? `Cada ${event.frecuencia_dias} días` : 'Sin repetición'}
-                          {' · '}Aviso {event.notificar_dias_antes} día(s) antes
-                          {' · '}<span className={pending ? 'text-amber-800' : 'text-emerald-800'}>{event.estado}</span>
-                        </p>
-                        {event.notas && <p className="mt-2 whitespace-pre-wrap text-sm text-stone-700">{event.notas}</p>}
-                      </div>
-                      <div className="flex shrink-0 gap-2 sm:flex-col">
-                        {pending && (
-                          <button type="button" onClick={() => handleComplete(event.id_evento)} disabled={busy} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60" title="Marcar como completada">
-                            <CheckCircle2 className="h-4 w-4" /> Completar
-                          </button>
-                        )}
-                        <button type="button" onClick={() => handleDelete(event.id_evento)} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-rose-300 px-3 py-2 text-sm font-bold text-rose-800 hover:bg-rose-50 disabled:opacity-60" title="Eliminar labor">
-                          <Trash2 className="h-4 w-4" /> Eliminar
-                        </button>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
+            </form>
+          </section>
+        </div>
+      )}
     </section>
   );
 };
