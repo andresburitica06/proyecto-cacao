@@ -85,16 +85,16 @@ export function AsistenteCacaoChat({ token, fincas, defaultFincaId }: AsistenteC
       {isOpen && (
         <section
           aria-label="Asistente de cacao"
-          className="fixed bottom-24 right-4 z-[60] flex h-[min(680px,calc(100vh-7rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-[#E6DDD0] bg-[#FFFEFC] shadow-2xl"
+          className="fixed inset-x-3 bottom-18 sm:inset-x-auto sm:bottom-22 sm:right-5 z-[60] flex h-[min(640px,calc(100dvh-6rem))] sm:w-[min(400px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-[#E5D7C3] bg-[#FCF8F2] shadow-2xl animate-scaleUp"
         >
-          <header className="flex items-center justify-between gap-3 bg-[#005F3C] px-4 py-3 text-white">
+          <header className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#1D3C25] to-[#244530] border-b border-[#D4AF6A]/45 px-4 py-3 text-[#FAF3E6]">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/15">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#D4AF6A]/20 border border-[#D4AF6A]/40 text-[#F2D194]">
                 <Leaf className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <h2 className="font-bold leading-tight">Asistente de Cacao</h2>
-                <p className="truncate text-xs text-emerald-100">
+                <h2 className="font-serif font-bold leading-tight text-base text-white">Asistente de Cacao</h2>
+                <p className="truncate text-xs text-[#D7E6DB]">
                   {selectedFarm ? `Datos de ${selectedFarm.nombre}` : 'Consejos para tu cultivo'}
                 </p>
               </div>
@@ -102,7 +102,7 @@ export function AsistenteCacaoChat({ token, fincas, defaultFincaId }: AsistenteC
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="rounded-lg p-2 text-white/90 transition-colors hover:bg-white/15"
+              className="rounded-lg p-1.5 text-[#FAF3E6]/85 transition-colors hover:bg-white/15 cursor-pointer"
               aria-label="Cerrar asistente"
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -110,13 +110,13 @@ export function AsistenteCacaoChat({ token, fincas, defaultFincaId }: AsistenteC
           </header>
 
           {fincas.length > 1 && (
-            <label className="border-b border-stone-200 px-4 py-2 text-xs font-semibold text-stone-600">
+            <label className="border-b border-[#EDE2D0] bg-[#FAF6F0] px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-[#7A614A]">
               Finca para consultar
               <select
                 value={selectedFarmId}
                 onChange={(event) => handleFarmChange(event.target.value)}
                 disabled={isSending}
-                className="mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20"
+                className="mt-1 block w-full rounded-xl border border-[#DFD2BE] bg-white px-3 py-2 text-sm font-semibold normal-case tracking-normal text-[#241208] outline-none focus:border-[#224A2C] focus:ring-2 focus:ring-[#224A2C]/15"
               >
                 {fincas.map((finca) => (
                   <option key={finca.id} value={finca.id}>{finca.nombre}</option>
@@ -125,11 +125,11 @@ export function AsistenteCacaoChat({ token, fincas, defaultFincaId }: AsistenteC
             </label>
           )}
 
-          <div className="flex-1 space-y-3 overflow-y-auto bg-[#FAF8F3] p-4" aria-live="polite">
+          <div className="flex-1 space-y-3 overflow-y-auto bg-[#FBF7F0] p-4" aria-live="polite">
             {messages.length === 0 ? (
-              <div className="rounded-xl border border-emerald-100 bg-white p-3 text-sm leading-relaxed text-stone-700">
-                <div className="mb-1 flex items-center gap-2 font-bold text-[#005F3C]">
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <div className="rounded-xl border border-[#E6DAC8] bg-white p-3.5 text-sm leading-relaxed text-[#4D3624] shadow-2xs">
+                <div className="mb-1 flex items-center gap-2 font-bold text-[#224A2C]">
+                  <Sparkles className="h-4 w-4 text-[#C88424]" aria-hidden="true" />
                   ¿En qué te puedo ayudar?
                 </div>
                 Puedo orientarte con el cultivo y consultar la información actual de tu finca.
@@ -140,7 +140,7 @@ export function AsistenteCacaoChat({ token, fincas, defaultFincaId }: AsistenteC
                       key={question}
                       disabled={isSending}
                       onClick={() => void handleSend(question)}
-                      className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-left text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 disabled:opacity-50"
+                      className="rounded-full border border-[#CFE3D4] bg-[#EEF6F0] px-3 py-1.5 text-left text-xs font-bold text-[#1F5E3B] transition-colors hover:bg-[#DCECE1] disabled:opacity-50 cursor-pointer"
                     >
                       {question}
                     </button>
@@ -153,14 +153,14 @@ export function AsistenteCacaoChat({ token, fincas, defaultFincaId }: AsistenteC
                 className={`flex items-end gap-2 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 {message.role === 'model' && (
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-100 text-[#005F3C]">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#E4F1E7] text-[#224A2C] border border-[#CFE3D4]">
                     <Bot className="h-4 w-4" aria-hidden="true" />
                   </span>
                 )}
                 <p className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                   message.role === 'user'
-                    ? 'rounded-br-sm bg-[#005F3C] text-white'
-                    : 'rounded-bl-sm border border-stone-200 bg-white text-stone-800'
+                    ? 'rounded-br-sm bg-[#224A2C] text-white'
+                    : 'rounded-bl-sm border border-[#E6DAC8] bg-white text-[#241208]'
                 }`}>
                   {message.texto}
                 </p>
@@ -168,18 +168,18 @@ export function AsistenteCacaoChat({ token, fincas, defaultFincaId }: AsistenteC
             ))}
 
             {isSending && (
-              <div className="flex items-center gap-2 text-sm text-stone-600" role="status">
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-emerald-100 text-[#005F3C]">
+              <div className="flex items-center gap-2 text-sm text-[#6A523D]" role="status">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-[#E4F1E7] text-[#224A2C] border border-[#CFE3D4]">
                   <Bot className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="rounded-2xl rounded-bl-sm border border-stone-200 bg-white px-3.5 py-2.5">
+                <span className="rounded-2xl rounded-bl-sm border border-[#E6DAC8] bg-white px-3.5 py-2.5">
                   Escribiendo...
                 </span>
               </div>
             )}
 
             {error && (
-              <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+              <p role="alert" className="rounded-xl border border-[#E7B5B0] bg-[#FDF2F1] px-3 py-2 text-xs font-bold text-[#8A2922]">
                 {error}
               </p>
             )}
@@ -187,7 +187,7 @@ export function AsistenteCacaoChat({ token, fincas, defaultFincaId }: AsistenteC
           </div>
 
           <form
-            className="flex items-end gap-2 border-t border-stone-200 bg-white p-3"
+            className="flex items-end gap-2 border-t border-[#EDE2D0] bg-white p-3"
             onSubmit={(event) => {
               event.preventDefault();
               void handleSend();
@@ -206,13 +206,13 @@ export function AsistenteCacaoChat({ token, fincas, defaultFincaId }: AsistenteC
               }}
               placeholder="Escribe tu pregunta..."
               aria-label="Escribe tu pregunta"
-              className="max-h-28 min-h-10 flex-1 resize-y rounded-xl border border-stone-300 px-3 py-2.5 text-sm text-stone-800 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20"
+              className="max-h-28 min-h-10 flex-1 resize-y rounded-xl border border-[#DFD2BE] bg-[#FCF8F2] px-3 py-2.5 text-sm text-[#241208] outline-none focus:border-[#224A2C] focus:bg-white focus:ring-2 focus:ring-[#224A2C]/15"
             />
             <button
               type="submit"
               disabled={!messageInput.trim() || isSending}
               aria-label="Enviar mensaje"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#005F3C] text-white transition-colors hover:bg-[#004D31] disabled:cursor-not-allowed disabled:opacity-50"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#224A2C] text-white transition-colors hover:bg-[#295A36] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -225,9 +225,19 @@ export function AsistenteCacaoChat({ token, fincas, defaultFincaId }: AsistenteC
         onClick={() => setIsOpen((open) => !open)}
         aria-label={isOpen ? 'Cerrar asistente de cacao' : 'Abrir asistente de cacao'}
         aria-expanded={isOpen}
-        className="fixed bottom-5 right-5 z-[60] grid h-14 w-14 place-items-center rounded-full bg-[#005F3C] text-white shadow-xl transition-all hover:scale-105 hover:bg-[#004D31] focus-visible:outline focus-visible:outline-4 focus-visible:outline-emerald-300"
+        className="fixed bottom-3.5 right-3.5 sm:bottom-4 sm:right-4 z-[60] inline-flex items-center gap-1.5 rounded-full bg-[#244530] hover:bg-[#2C553B] border border-[#D4AF6A]/65 px-3.5 py-2 text-xs sm:text-[13px] font-bold text-[#FAF3E6] shadow-[0_8px_22px_-6px_rgba(12,24,16,0.75)] transition-all hover:scale-[1.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EAB964] cursor-pointer"
       >
-        {isOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <MessageCircle className="h-6 w-6" aria-hidden="true" />}
+        {isOpen ? (
+          <>
+            <X className="h-4 w-4 text-[#F2D194]" aria-hidden="true" />
+            <span>Cerrar</span>
+          </>
+        ) : (
+          <>
+            <MessageCircle className="h-4 w-4 text-[#A7D9B3]" aria-hidden="true" />
+            <span>Asistente</span>
+          </>
+        )}
       </button>
     </>
   );

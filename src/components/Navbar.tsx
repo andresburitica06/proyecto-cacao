@@ -28,6 +28,7 @@ interface NavbarProps {
   totalKilosInventario: number;
   cajaSaldoDia: number;
   currentUser?: Usuario | null;
+  fincasCount?: number;
   isAdmin?: boolean;
   onLogout?: () => void;
   calendarAlertCount?: number;
@@ -141,47 +142,13 @@ const CacaoBrandLogo: React.FC<{ className?: string }> = ({ className = 'w-16 h-
   </svg>
 );
 
-const SidebarBotanicalAccent: React.FC = () => (
-  <svg
-    viewBox="0 0 220 150"
-    fill="none"
-    className="pointer-events-none select-none w-full h-auto opacity-85"
-    aria-hidden="true"
-  >
-    {/* Hojas verdes cálidas */}
-    <path d="M-8 145C8 102 36 80 74 72c-6 36-28 62-66 76Z" fill="#3B5D2A" />
-    <path d="M-4 142C20 116 44 96 68 78" stroke="#6E9A4E" strokeWidth="2" strokeLinecap="round" />
-    <path d="M98 148c14-28 40-44 74-42-12 24-34 40-66 44Z" fill="#2E4C21" />
-    <path d="M104 144c18-16 38-28 62-34" stroke="#5E8742" strokeWidth="1.8" strokeLinecap="round" />
-    {/* Mazorca amarilla-dorada */}
-    <path
-      d="M52 80c-14 8-22 23-20 39 2 13 11 23 24 27 12-5 20-16 19-30-1-16-10-30-23-36Z"
-      fill="#D98B2B"
-      stroke="#F5C96B"
-      strokeWidth="1.8"
-    />
-    <path d="M52 80c1 22 2 44 4 66" stroke="#F8D88A" strokeWidth="1.5" />
-    <path d="M52 84c-8 12-11 26-8 42" stroke="#F5C96B" strokeWidth="1.3" />
-    <path d="M53 84c8 11 12 24 10 41" stroke="#A85E12" strokeWidth="1.3" />
-    {/* Mazorca rojiza-cacao */}
-    <path
-      d="M96 90c-13 6-20 19-19 34 1 12 9 21 21 25 11-5 19-15 19-28 0-14-9-26-21-31Z"
-      fill="#9A361E"
-      stroke="#DF7E4E"
-      strokeWidth="1.8"
-    />
-    <path d="M96 90c0 19 1 39 2 59" stroke="#EA9D6E" strokeWidth="1.4" />
-    <path d="M96 94c-7 10-10 22-8 36" stroke="#DF7E4E" strokeWidth="1.2" />
-    <path d="M97 94c7 10 10 22 8 36" stroke="#681E0E" strokeWidth="1.2" />
-  </svg>
-);
-
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   setActiveTab,
   totalKilosInventario,
   cajaSaldoDia,
   currentUser,
+  fincasCount = 0,
   isAdmin = false,
   onLogout,
   calendarAlertCount = 0,
@@ -246,7 +213,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-gradient-to-b from-[#2B160A] via-[#241208] to-[#1B0D05] text-[#F6EBDC] border-r border-[#C99546]/35 shadow-[4px_0_24px_rgba(18,8,2,0.45)] relative overflow-hidden">
+    <div className="flex flex-col h-full bg-gradient-to-b from-[#231309] via-[#1D0F07] to-[#170C05] text-[#F6EBDC] border-r border-[#C99546]/20 shadow-[4px_0_24px_rgba(14,6,2,0.45)] relative overflow-hidden">
       {/* Botón cerrar solo en móvil */}
       {onCloseMobile && (
         <button
@@ -260,23 +227,25 @@ export const Navbar: React.FC<NavbarProps> = ({
       )}
 
       {/* Encabezado de marca con ícono de mazorca de cacao */}
-      <div className="px-5 pt-5 pb-4 flex flex-col items-center text-center border-b border-[#C99546]/25 shrink-0">
-        <CacaoBrandLogo className="w-15 h-15 text-[#F2BE5C] drop-shadow-[0_2px_8px_rgba(242,190,92,0.28)]" />
+      <div className="px-5 pt-5 pb-4 flex flex-col items-center text-center border-b border-[#C99546]/18 shrink-0">
+        <CacaoBrandLogo className="w-14 h-14 text-[#EAB964] drop-shadow-[0_2px_8px_rgba(234,185,100,0.22)]" />
         <h1 className="mt-2 font-serif text-[17px] leading-snug font-bold text-[#FBF2E3] tracking-tight">
           Sistema de Gestión
-          <span className="block text-[#F3CA7A]">de Cacao – ADSO</span>
+          <span className="block text-[#EFC676]">de Cacao – ADSO</span>
         </h1>
-        {currentUser?.nombreFincaVereda && (
-          <span className="mt-2 inline-flex max-w-full items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/8 border border-[#C99546]/30 text-[11px] font-semibold text-[#EAD5B5] truncate">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-            <span className="truncate">{currentUser.nombreFincaVereda}</span>
+        {(fincasCount > 1 && !isAdmin ? `${fincasCount} fincas activas` : currentUser?.nombreFincaVereda) && (
+          <span className="mt-2.5 inline-flex max-w-full items-center gap-1.5 px-3 py-1 rounded-full bg-white/7 border border-[#C99546]/22 text-xs font-semibold text-[#EAD5B5] truncate">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#6DB884] shrink-0" />
+            <span className="truncate">
+              {fincasCount > 1 && !isAdmin ? `${fincasCount} fincas activas` : currentUser?.nombreFincaVereda}
+            </span>
           </span>
         )}
       </div>
 
       {/* Lista vertical de módulos */}
-      <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto px-3 pt-4 pb-3 space-y-1.5 relative z-10">
-        <p className="px-3 pb-1 text-[10px] font-black uppercase tracking-[0.14em] text-[#C99546]/80">
+      <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto px-3 pt-4 pb-3 space-y-1 relative z-10">
+        <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#B89362]/85">
           Módulos
         </p>
         {navItems.map((item) => {
@@ -289,25 +258,25 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               title={item.tooltip}
               onClick={() => handleTabClick(item.id, item.label)}
-              className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl text-left transition-all duration-150 cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer ${
                 isActive
-                  ? 'bg-gradient-to-r from-[#F9D07C] via-[#F2B54C] to-[#E59633] text-[#1E0F05] font-extrabold shadow-[0_6px_18px_-4px_rgba(242,181,76,0.55)]'
-                  : 'text-[#F3E5D0] hover:bg-white/10 hover:text-white font-semibold'
+                  ? 'bg-gradient-to-r from-[#E38929] to-[#D4731A] text-[#FFF9F0] font-bold shadow-[0_6px_18px_-6px_rgba(227,137,41,0.55)]'
+                  : 'text-[#EADAC4] hover:bg-white/8 hover:text-white font-medium'
               }`}
             >
               <span className="flex items-center gap-3 min-w-0">
                 <Icon
-                  className={`w-5 h-5 shrink-0 ${
-                    isActive ? 'text-[#1E0F05] stroke-[2.4]' : 'text-[#EAB964]'
+                  className={`w-[18px] h-[18px] shrink-0 ${
+                    isActive ? 'text-[#FFF9F0] stroke-[2.2]' : 'text-[#CFA264]'
                   }`}
                 />
-                <span className="text-[15px] leading-tight truncate">{item.label}</span>
+                <span className="text-[14px] leading-tight truncate">{item.label}</span>
               </span>
 
               {item.id === 'recoleccion' && calendarAlertCount > 0 && (
                 <span
-                  className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-[11px] font-black shrink-0 ${
-                    isActive ? 'bg-[#2B160A] text-[#F9D07C]' : 'bg-rose-600 text-white'
+                  className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-[11px] font-bold shrink-0 ${
+                    isActive ? 'bg-[#2B160A]/85 text-[#FBE0A8]' : 'bg-[#B4534D] text-white'
                   }`}
                   aria-label={`${calendarAlertCount} alertas del calendario`}
                   title={`${calendarAlertCount} alertas del calendario`}
@@ -320,49 +289,44 @@ export const Navbar: React.FC<NavbarProps> = ({
         })}
       </nav>
 
-      {/* Bloque inferior anclado: tarjeta de estado rápido + Cerrar sesión + acento botánico */}
-      <div className="mt-auto shrink-0 relative z-10">
-        <div className="mx-3 mb-2.5 p-3 rounded-2xl bg-[#160A03]/75 border border-[#C99546]/30 shadow-inner space-y-2">
-          <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[#D8A85B]">
+      {/* Bloque inferior anclado: estado rápido + Cerrar sesión */}
+      <div className="mt-auto shrink-0 relative z-10 border-t border-[#C99546]/18 bg-[#160B04]/60">
+        <div className="px-4 py-3 space-y-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#B89362]/85">
             Estado rápido
           </p>
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="flex items-center gap-1.5 text-[#E8D5B7] font-semibold">
-              <Scale className="w-3.5 h-3.5 text-[#F2BE5C] shrink-0" />
+            <span className="flex items-center gap-1.5 text-[#D8C3A5] font-medium">
+              <Scale className="w-3.5 h-3.5 text-[#CFA264] shrink-0" />
               Bodega
             </span>
-            <span className="font-extrabold text-[#FFF3DC]">{totalKilosInventario} Kg</span>
+            <span className="font-bold text-[#FAF2E6]">{totalKilosInventario} Kg</span>
           </div>
-          <div className="flex items-center justify-between gap-2 text-xs pt-1.5 border-t border-white/10">
-            <span className="flex items-center gap-1.5 text-[#E8D5B7] font-semibold">
-              <Wallet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <div className="flex items-center justify-between gap-2 text-xs pt-1.5 border-t border-white/8">
+            <span className="flex items-center gap-1.5 text-[#D8C3A5] font-medium">
+              <Wallet className="w-3.5 h-3.5 text-[#6DB884] shrink-0" />
               En caja
             </span>
-            <span className="font-extrabold text-emerald-300 truncate">{formatCOP(cajaSaldoDia)}</span>
+            <span className="font-bold text-[#7FD199] truncate">{formatCOP(cajaSaldoDia)}</span>
           </div>
         </div>
 
         {onLogout && (
-          <div className="px-3 pb-2 pt-1.5 border-t border-[#C99546]/20">
+          <div className="px-3 pb-3 pt-1.5 border-t border-[#C99546]/15">
             <button
               type="button"
               onClick={() => {
                 onCloseMobile?.();
-                voiceAssistant.speak('Cerrando sesión. Volviendo a la pantalla de ingreso.', true);
                 onLogout();
               }}
               title="Cerrar la sesión actual y salir al Login"
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-[#E9D7BE] hover:bg-rose-950/65 hover:text-rose-100 font-semibold text-sm transition-colors cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[#D8C3A5] hover:bg-white/8 hover:text-[#FFF3E0] font-medium text-[13px] transition-colors cursor-pointer"
             >
-              <LogOut className="w-4 h-4 text-[#EAB964] shrink-0" />
+              <LogOut className="w-4 h-4 text-[#CFA264] shrink-0" />
               <span>Cerrar sesión</span>
             </button>
           </div>
         )}
-
-        <div className="max-h-20 overflow-hidden opacity-75">
-          <SidebarBotanicalAccent />
-        </div>
       </div>
     </div>
   );
@@ -370,7 +334,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* Sidebar fijo visible en pantallas grandes (escritorio); el fondo acompaña toda la altura y el menú queda sticky */}
-      <aside className="hidden lg:block w-56 xl:w-60 shrink-0 bg-gradient-to-b from-[#2B160A] via-[#241208] to-[#1B0D05] border-r border-[#C99546]/35">
+      <aside className="hidden lg:block w-56 xl:w-60 shrink-0 bg-gradient-to-b from-[#231309] via-[#1D0F07] to-[#170C05] border-r border-[#C99546]/20">
         <div className="sticky top-0 h-[calc(100vh-54px)]">
           {sidebarContent}
         </div>

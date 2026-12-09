@@ -7,7 +7,7 @@
 import React, { useMemo } from 'react';
 import { Printer } from 'lucide-react';
 import { Finca, Recoleccion, ZonaCultivo } from '../types';
-import { escapeHtml } from '../utils/format';
+import { openHarvestHistoryPrintWindow } from '../utils/printReports';
 import { VoiceHelpButton } from './VoiceHelpButton';
 
 /** Propiedades esperadas por el componente RecoleccionesHistory. */
@@ -52,155 +52,109 @@ export const RecoleccionesHistory: React.FC<RecoleccionesHistoryProps> = ({
 
   // Abre una ventana limpia lista para imprimir o guardar como PDF el historial y sus totales
   const handlePrintHistory = () => {
-    const printWindow = window.open('', '_blank', 'width=960,height=720');
-    if (!printWindow) {
-      window.print();
-      return;
-    }
-
-    const fechaImpresion = new Date().toLocaleDateString('es-CO', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
+    openHarvestHistoryPrintWindow({
+      visibleHistory,
+      fincas,
+      zonas,
+      fincaFilterLabel,
+      totalBuenEstado,
+      totalMalEstado,
+      totalGeneral
     });
-
-    const rowsHtml =
-      visibleHistory.length === 0
-        ? `<tr><td colspan="7" style="text-align:center;padding:16px;color:#57534e;">No hay registros de cacao listo para la venta.</td></tr>`
-        : visibleHistory
-            .map((rec) => {
-              const finca = fincas.find((f) => f.id === rec.fincaId);
-              const zona = zonas.find((z) => z.id === rec.zonaId);
-              const buen = getKilosBuenEstado(rec);
-              const mal = getKilosMalEstado(rec);
-              const totalFila = Math.round((buen + mal) * 10) / 10;
-              return `
-                <tr>
-                  <td>${escapeHtml(rec.fecha)}</td>
-                  <td><strong>${escapeHtml(finca?.nombre || 'Finca')}</strong><br/><span style="font-size:11px;color:#57534e;">${escapeHtml(zona?.nombreZona || 'General')}</span></td>
-                  <td style="text-align:right;color:#065f46;font-weight:700;">${buen} Kg</td>
-                  <td style="text-align:right;color:#be123c;font-weight:700;">${mal} Kg</td>
-                  <td style="text-align:right;font-weight:800;">${totalFila} Kg</td>
-                  <td style="text-align:center;">${rec.jornalesUtilizados}</td>
-                  <td>${escapeHtml(rec.responsable || 'Propietario')}</td>
-                </tr>
-              `;
-            })
-            .join('');
-
-    const html = `<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8" />
-  <title>Historial de Cacao Listo para Venta</title>
-  <style>
-    body { font-family: Arial, sans-serif; color: #1c1917; margin: 28px; }
-    .header { border-bottom: 3px solid #78350f; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
-    .header h1 { margin: 0; font-size: 22px; color: #451a03; }
-    .header p { margin: 4px 0 0; font-size: 12px; color: #57534e; }
-    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
-    .card { border: 2px solid #d6d3d1; border-radius: 12px; padding: 12px 14px; }
-    .card.total { border-color: #d97706; background: #fffbeb; }
-    .card.bueno { border-color: #059669; background: #ecfdf5; }
-    .card.malo { border-color: #e11d48; background: #fff1f2; }
-    .card .label { font-size: 11px; text-transform: uppercase; font-weight: 700; color: #44403c; }
-    .card .value { font-size: 22px; font-weight: 900; margin-top: 4px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border: 1px solid #d6d3d1; padding: 8px 10px; }
-    th { background: #f5f5f4; text-transform: uppercase; font-size: 11px; text-align: left; }
-    tfoot td { background: #fef3c7; font-weight: 900; }
-    @media print { body { margin: 12px; } }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <h1>Historial de Cacao Listo para Venta</h1>
-      <p>Filtro: ${escapeHtml(fincaFilterLabel)} &bull; Fecha de reporte: ${escapeHtml(fechaImpresion)}</p>
-    </div>
-    <div style="font-size:12px;font-weight:700;color:#78350f;">AppCacao</div>
-  </div>
-
-  <div class="summary">
-    <div class="card total">
-      <div class="label">Total Cacao para Venta</div>
-      <div class="value">${totalGeneral} Kg</div>
-    </div>
-    <div class="card bueno">
-      <div class="label">Total en Buen Estado</div>
-      <div class="value" style="color:#065f46;">${totalBuenEstado} Kg</div>
-    </div>
-    <div class="card malo">
-      <div class="label">Total Mal Estado (Menor Calidad)</div>
-      <div class="value" style="color:#be123c;">${totalMalEstado} Kg</div>
-    </div>
-  </div>
-
-  <table>
-    <thead>
-      <tr>
-        <th>Fecha</th>
-        <th>Finca / Lote</th>
-        <th style="text-align:right;">Buen Estado</th>
-        <th style="text-align:right;">Mal Estado (Menor Calidad)</th>
-        <th style="text-align:right;">Total Listo Venta</th>
-        <th style="text-align:center;">Jornales</th>
-        <th>Responsable</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${rowsHtml}
-    </tbody>
-    <tfoot>
-      <tr>
-        <td colspan="2">TOTALES CONSOLIDADOS</td>
-        <td style="text-align:right;color:#065f46;">${totalBuenEstado} Kg</td>
-        <td style="text-align:right;color:#be123c;">${totalMalEstado} Kg</td>
-        <td style="text-align:right;">${totalGeneral} Kg</td>
-        <td colspan="2">${visibleHistory.length} registro(s)</td>
-      </tr>
-    </tfoot>
-  </table>
-  <script>window.onload = () => { window.print(); };</script>
-</body>
-</html>`;
-
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
   };
 
   return (
-    <div id="historial-recolecciones" className="bg-white border-2 border-stone-200 rounded-3xl p-5 shadow-sm space-y-4">
+    <div id="historial-recolecciones" className="bg-[#FCF8F2]/96 border border-[#E6DAC8] rounded-2xl p-5 shadow-[0_8px_22px_-10px_rgba(18,9,3,0.4)] space-y-4">
       {/* Encabezado del historial con botón de impresión y ayuda por voz */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#EDE2D0]">
         <div>
-          <h3 className="text-xl font-black text-stone-900">Historial de cacao listo para la venta</h3>
-          <p className="text-xs font-semibold text-stone-500">
-            Registro de cacao en buen estado y cacao en mal estado (menor calidad) que salio para venta.
+          <h3 className="text-lg sm:text-xl font-extrabold text-[#241208]">Historial de cacao listo para la venta</h3>
+          <p className="text-xs font-medium text-[#6A523D] mt-0.5">
+            Registro de cacao en buen estado y cacao en mal estado (menor calidad) que salió para venta.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handlePrintHistory}
-            className="px-4 py-2 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-xs sm:text-sm font-black flex items-center gap-2 shadow-sm cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[#241208] hover:bg-[#3A2011] text-[#FAF2E6] text-xs sm:text-sm font-bold flex items-center gap-2 shadow-2xs cursor-pointer transition-colors"
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="w-4 h-4 text-[#EAB964]" />
             Imprimir Historial
           </button>
           <VoiceHelpButton
             textToRead={`Historial de cacao listo para la venta. Total general: ${totalGeneral} kilos. Buen estado: ${totalBuenEstado} kilos. Mal estado o menor calidad: ${totalMalEstado} kilos.`}
             size="sm"
+            className="!rounded-lg !bg-white/85 hover:!bg-white !border !border-[#DFD2BE] !text-[#4D3624] !shadow-none"
           />
         </div>
       </div>
 
-      {/* Tabla principal de registros listos para la venta */}
-      <div className="overflow-x-auto">
+      {/* Vista en tarjetas para móvil */}
+      <div className="md:hidden space-y-3">
+        {visibleHistory.length === 0 ? (
+          <div className="p-5 text-center text-[#7A614A] font-medium rounded-xl border border-dashed border-[#DFCBB0] bg-white/80">
+            Todavía no hay cosechas listas para la venta.
+          </div>
+        ) : (
+          <>
+            {visibleHistory.map((rec) => {
+              const finca = fincas.find((f) => f.id === rec.fincaId);
+              const zona = zonas.find((z) => z.id === rec.zonaId);
+              const kilosBuen = getKilosBuenEstado(rec);
+              const kilosMal = getKilosMalEstado(rec);
+              const totalFila = Math.round((kilosBuen + kilosMal) * 10) / 10;
+
+              return (
+                <div key={rec.id} className="p-4 rounded-xl border border-[#ECE1CF] bg-white/95 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2 border-b border-[#F0E6D7] pb-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#241208] truncate">{finca?.nombre || 'Finca'}</p>
+                      <p className="text-xs font-medium text-[#7A614A] truncate">
+                        {zona?.nombreZona || 'General'} · {rec.fecha}
+                      </p>
+                    </div>
+                    <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#F5ECDC] border border-[#E5D3B0] text-[#241208] font-extrabold text-sm">
+                      {totalFila} Kg
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                    <div className="p-2 rounded-lg bg-[#EEF6F0] border border-[#CFE3D4]">
+                      <span className="block text-[10px] uppercase text-[#1F5E3B]">Buen estado</span>
+                      <span className="text-sm font-extrabold text-[#164A2C]">{kilosBuen} Kg</span>
+                    </div>
+                    <div className="p-2 rounded-lg bg-[#FDF3F2] border border-[#EDD0CE]">
+                      <span className="block text-[10px] uppercase text-[#982D26]">Mal estado</span>
+                      <span className="text-sm font-extrabold text-[#82251F]">{kilosMal} Kg</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-medium text-[#6A523D] pt-1">
+                    <span>Jornales: <strong className="text-[#241208]">{rec.jornalesUtilizados}</strong></span>
+                    <span className="truncate ml-2">Resp: <strong className="text-[#241208]">{rec.responsable}</strong></span>
+                  </div>
+                </div>
+              );
+            })}
+
+            <div className="p-4 rounded-xl bg-[#FBF3E2] border border-[#E6D3AE] space-y-1.5 text-xs font-bold">
+              <div className="flex items-center justify-between text-[#241208] uppercase">
+                <span>Totales ({visibleHistory.length})</span>
+                <span className="text-base font-extrabold">{totalGeneral} Kg</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#1F5E3B]">Buen estado: {totalBuenEstado} Kg</span>
+                <span className="text-[#982D26]">Mal estado: {totalMalEstado} Kg</span>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Tabla principal de registros listos para la venta (tablet y escritorio) */}
+      <div className="hidden md:block overflow-x-auto rounded-xl border border-[#ECE1CF] bg-white/95">
         <table className="w-full text-left border-collapse min-w-[680px]">
           <thead>
-            <tr className="bg-stone-100 border-b-2 border-stone-300 text-stone-700 text-xs font-black uppercase">
+            <tr className="bg-[#F4ECDF] border-b border-[#E5D7C2] text-[#4A2E1A] text-xs font-bold uppercase">
               <th className="p-3">Fecha</th>
               <th className="p-3">Finca / Lote</th>
               <th className="p-3">Buen estado (Listo venta)</th>
@@ -210,11 +164,11 @@ export const RecoleccionesHistory: React.FC<RecoleccionesHistoryProps> = ({
               <th className="p-3">Responsable</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-200 text-sm font-bold text-stone-900">
+          <tbody className="divide-y divide-[#F0E6D7] text-sm font-semibold text-[#241208]">
             {visibleHistory.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-5 text-center text-stone-500 font-semibold">
-                  Todavia no hay cosechas listas para la venta.
+                <td colSpan={7} className="p-5 text-center text-[#7A614A] font-medium">
+                  Todavía no hay cosechas listas para la venta.
                 </td>
               </tr>
             ) : (
@@ -226,17 +180,17 @@ export const RecoleccionesHistory: React.FC<RecoleccionesHistoryProps> = ({
                 const totalFila = Math.round((kilosBuen + kilosMal) * 10) / 10;
 
                 return (
-                  <tr key={rec.id} className="hover:bg-stone-50 align-top">
-                    <td className="p-3 whitespace-nowrap">{rec.fecha}</td>
+                  <tr key={rec.id} className="hover:bg-[#FAF5EC] align-top">
+                    <td className="p-3 whitespace-nowrap text-[#5E4735]">{rec.fecha}</td>
                     <td className="p-3">
-                      <span className="block font-extrabold">{finca?.nombre || 'Finca'}</span>
-                      <span className="text-xs font-normal text-stone-500">{zona?.nombreZona || 'General'}</span>
+                      <span className="block font-bold text-[#241208]">{finca?.nombre || 'Finca'}</span>
+                      <span className="text-xs font-normal text-[#7A614A]">{zona?.nombreZona || 'General'}</span>
                     </td>
-                    <td className="p-3 text-emerald-800">{kilosBuen} Kg</td>
-                    <td className="p-3 text-rose-700">{kilosMal} Kg</td>
-                    <td className="p-3 font-black text-amber-950">{totalFila} Kg</td>
+                    <td className="p-3 font-bold text-[#1F5E3B]">{kilosBuen} Kg</td>
+                    <td className="p-3 font-bold text-[#982D26]">{kilosMal} Kg</td>
+                    <td className="p-3 font-extrabold text-[#241208]">{totalFila} Kg</td>
                     <td className="p-3">{rec.jornalesUtilizados}</td>
-                    <td className="p-3">{rec.responsable}</td>
+                    <td className="p-3 text-[#4D3624]">{rec.responsable}</td>
                   </tr>
                 );
               })
@@ -244,12 +198,12 @@ export const RecoleccionesHistory: React.FC<RecoleccionesHistoryProps> = ({
           </tbody>
           {visibleHistory.length > 0 && (
             <tfoot>
-              <tr className="bg-amber-50 border-t-2 border-amber-400 text-sm font-black">
-                <td colSpan={2} className="p-3 text-amber-950 uppercase">Totales</td>
-                <td className="p-3 text-emerald-800">{totalBuenEstado} Kg</td>
-                <td className="p-3 text-rose-700">{totalMalEstado} Kg</td>
-                <td className="p-3 text-amber-950">{totalGeneral} Kg</td>
-                <td colSpan={2} className="p-3 text-xs font-bold text-stone-600">
+              <tr className="bg-[#FBF3E2] border-t border-[#E6D3AE] text-sm font-extrabold">
+                <td colSpan={2} className="p-3 text-[#241208] uppercase">Totales</td>
+                <td className="p-3 text-[#1F5E3B]">{totalBuenEstado} Kg</td>
+                <td className="p-3 text-[#982D26]">{totalMalEstado} Kg</td>
+                <td className="p-3 text-[#241208]">{totalGeneral} Kg</td>
+                <td colSpan={2} className="p-3 text-xs font-semibold text-[#6A523D]">
                   {visibleHistory.length} registro(s) listos para venta
                 </td>
               </tr>
