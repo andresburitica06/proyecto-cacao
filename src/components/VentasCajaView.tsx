@@ -4,13 +4,14 @@
  * administrar clientes compradores y generar tickets o facturas imprimibles en PDF.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Wallet, TrendingUp, Users, ArrowUpRight, ArrowDownRight, Plus, Printer, DollarSign } from 'lucide-react';
+import { Wallet, TrendingUp, Users, ArrowUpRight, ArrowDownRight, Plus, Printer, DollarSign, X, AlertCircle } from 'lucide-react';
 import { Finca, Cliente, Venta, MovimientoCaja, TipoProductoCacao, MetodoPago, CategoriaGasto, EstadoCalidad, Recoleccion } from '../types';
 import { formatCOP } from '../utils/format';
 import {
   CATEGORIA_GASTO_LABELS,
   openExpensesPrintWindow,
   openInvoiceWindow,
+  openSaleReceiptPrintWindow,
   openSalesHistoryPrintWindow
 } from '../utils/printReports';
 import { VoiceHelpButton } from './VoiceHelpButton';
@@ -378,19 +379,19 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
   const cajaAudioReadout = `Módulo de ventas y caja diaria. Te queda libre en caja ${saldoNetoCaja} pesos. Han entrado ${ingresosCaja} pesos por ventas y han salido ${egresosCaja} pesos en gastos. Usa el botón verde grande para registrar una venta o el botón rojo grande para anotar un gasto.`;
 
   return (
-    <div className="space-y-6 pb-12 animate-fadeIn">
+    <div className="space-y-4 sm:space-y-5 pb-12 animate-fadeIn">
       
-      {/* 1. ENCABEZADO SIMPLE Y CLARO (SIN JERGA TÉCNICA) */}
-      <div className="bg-gradient-to-r from-[#1F2E1A] via-[#1C3322] to-[#2C1A11] border-4 border-emerald-700/90 text-white p-5 sm:p-6 rounded-3xl shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <span className="inline-block bg-amber-400 text-[#1C0D02] font-black text-xs px-3 py-0.5 rounded-full uppercase tracking-wide">
+      {/* 1. ENCABEZADO EDITORIAL CÁLIDO (ARMONIZADO CON INICIO Y PERFIL) */}
+      <div className="rounded-2xl bg-[#FBF7F0]/96 border border-[#E5D7C3] px-5 py-4 sm:px-6 sm:py-5 shadow-[0_10px_28px_-12px_rgba(18,9,3,0.45)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <span className="inline-flex items-center bg-[#EFE2C6] text-[#6B5024] font-bold text-[11px] px-3 py-0.5 rounded-full uppercase tracking-wider">
             Tu dinero y ventas
           </span>
-          <h2 className="text-2xl sm:text-3xl font-black font-serif text-amber-50 flex items-center gap-2.5">
-            <Wallet className="w-7 h-7 sm:w-8 sm:h-8 text-emerald-300 shrink-0" />
-            Ventas y Caja Diaria
+          <h2 className="text-2xl sm:text-[1.85rem] font-extrabold font-serif text-[#241208] flex items-center gap-2.5 leading-tight">
+            <Wallet className="w-6 h-6 sm:w-7 sm:h-7 text-[#224A2C] shrink-0" />
+            <span>Ventas y Caja Diaria</span>
           </h2>
-          <p className="text-emerald-100/90 text-sm sm:text-base max-w-2xl">
+          <p className="text-[#634B37] text-sm font-medium max-w-2xl">
             Anota tus ventas de cacao y los gastos de la finca para saber cuánta plata te queda libre.
           </p>
         </div>
@@ -399,25 +400,25 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
           textToRead={cajaAudioReadout}
           label="Escuchar ayuda"
           size="md"
-          className="shrink-0"
+          className="shrink-0 !rounded-xl !bg-white/85 hover:!bg-white !border !border-[#DFD2BE] !text-[#3B2616] !shadow-2xs"
         />
       </div>
 
-      {/* 2. DOS ACCIONES PRINCIPALES GRANDES Y JUNTAS (LO PRIMERO QUE NECESITA EL CAMPESINO) */}
+      {/* 2. DOS ACCIONES PRINCIPALES REFINADAS */}
       <section aria-label="Acciones principales de ventas y gastos" className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <button
           type="button"
           onClick={() => setShowSaleModal(true)}
-          className="w-full p-5 sm:p-6 rounded-3xl bg-gradient-to-b from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 active:scale-[0.99] text-white border-4 border-emerald-900 shadow-lg transition-all cursor-pointer text-left flex items-center gap-4"
+          className="w-full p-4 sm:p-5 rounded-2xl bg-[#224A2C] hover:bg-[#295A36] active:scale-[0.99] text-white border border-[#3C6C47]/65 shadow-[0_8px_22px_-8px_rgba(14,32,18,0.65)] transition-all cursor-pointer text-left flex items-center gap-4"
         >
-          <div className="w-14 h-14 rounded-2xl bg-white/20 border-2 border-white/30 flex items-center justify-center shrink-0">
-            <TrendingUp className="w-8 h-8 text-white stroke-[2.5]" />
+          <div className="w-12 h-12 rounded-xl bg-white/12 border border-white/18 flex items-center justify-center shrink-0">
+            <TrendingUp className="w-6 h-6 text-white stroke-[2.2]" />
           </div>
           <div className="min-w-0">
-            <span className="block text-xl sm:text-2xl font-black leading-tight">
+            <span className="block text-lg sm:text-xl font-extrabold leading-tight">
               Registrar venta de cacao
             </span>
-            <span className="block text-xs sm:text-sm text-emerald-100 font-semibold mt-1">
+            <span className="block text-xs sm:text-sm text-[#CBE0CE] font-medium mt-0.5">
               Anota kilos vendidos y suma la plata a tu caja
             </span>
           </div>
@@ -426,101 +427,98 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
         <button
           type="button"
           onClick={() => setShowExpenseModal(true)}
-          className="w-full p-5 sm:p-6 rounded-3xl bg-gradient-to-b from-rose-700 to-rose-800 hover:from-rose-600 hover:to-rose-700 active:scale-[0.99] text-white border-4 border-rose-950 shadow-lg transition-all cursor-pointer text-left flex items-center gap-4"
+          className="w-full p-4 sm:p-5 rounded-2xl bg-[#9E4540] hover:bg-[#B2504A] active:scale-[0.99] text-white border border-[#BC6862]/60 shadow-[0_8px_22px_-8px_rgba(40,14,12,0.6)] transition-all cursor-pointer text-left flex items-center gap-4"
         >
-          <div className="w-14 h-14 rounded-2xl bg-white/20 border-2 border-white/30 flex items-center justify-center shrink-0">
-            <ArrowDownRight className="w-8 h-8 text-white stroke-[2.5]" />
+          <div className="w-12 h-12 rounded-xl bg-white/12 border border-white/18 flex items-center justify-center shrink-0">
+            <ArrowDownRight className="w-6 h-6 text-white stroke-[2.2]" />
           </div>
           <div className="min-w-0">
-            <span className="block text-xl sm:text-2xl font-black leading-tight">
+            <span className="block text-lg sm:text-xl font-extrabold leading-tight">
               Anotar un gasto
             </span>
-            <span className="block text-xs sm:text-sm text-rose-100 font-semibold mt-1">
+            <span className="block text-xs sm:text-sm text-[#F4D5D3] font-medium mt-0.5">
               Pago de jornales, abonos, transporte o herramientas
             </span>
           </div>
         </button>
       </section>
 
-      {/* 3. RESUMEN CLARO DEL DINERO EN 3 TARJETAS (LO QUE QUEDA, LO QUE ENTRÓ, LO QUE SALIÓ) */}
+      {/* 3. RESUMEN CLARO DEL DINERO EN 3 TARJETAS KPI (IDÉNTICAS AL DASHBOARD) */}
       <section aria-label="Resumen de tu dinero" className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Saldo libre en caja (dato más importante) */}
-        <div className="bg-[#FFFDF8] border-4 border-amber-500 p-5 rounded-3xl shadow-md flex items-start justify-between gap-3">
+        <div className="bg-[#FCF8F2]/96 border border-[#E6DAC8] p-5 rounded-2xl shadow-[0_8px_22px_-10px_rgba(18,9,3,0.42)] flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-xs font-black text-amber-900 uppercase tracking-wide">
+            <span className="text-[11px] font-bold text-[#7A5E44] uppercase tracking-wider">
               Te queda en caja
             </span>
-            <h3 className={`text-2xl sm:text-3xl font-black mt-1 break-words ${saldoNetoCaja >= 0 ? 'text-[#2C1A11]' : 'text-rose-800'}`}>
+            <h3 className={`text-2xl sm:text-[1.75rem] font-extrabold mt-1.5 break-words leading-tight ${saldoNetoCaja >= 0 ? 'text-[#241208]' : 'text-[#A63F3B]'}`}>
               {formatCOP(saldoNetoCaja)}
             </h3>
-            <span className="block text-xs font-bold text-stone-600 mt-1">
+            <span className="block text-xs font-medium text-[#6A523D] mt-1.5">
               {totalPendienteCobro > 0
                 ? `Además te deben ${formatCOP(totalPendienteCobro)} fiado`
                 : 'Dinero libre después de gastos'}
             </span>
           </div>
-          <div className="p-3 bg-amber-200 rounded-2xl border-2 border-amber-400 text-amber-950 shrink-0">
-            <Wallet className="w-7 h-7" />
+          <div className="p-2.5 bg-[#F2E6D0] rounded-xl text-[#8A6126] shrink-0">
+            <Wallet className="w-5 h-5" />
           </div>
         </div>
 
-        {/* Plata que entró */}
-        <div className="bg-emerald-50 border-4 border-emerald-600 p-5 rounded-3xl shadow-md flex items-start justify-between gap-3">
+        <div className="bg-[#FCF8F2]/96 border border-[#E6DAC8] p-5 rounded-2xl shadow-[0_8px_22px_-10px_rgba(18,9,3,0.42)] flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-xs font-black text-emerald-900 uppercase tracking-wide">
+            <span className="text-[11px] font-bold text-[#2E543D] uppercase tracking-wider">
               Plata que entró
             </span>
-            <h3 className="text-2xl sm:text-3xl font-black text-emerald-950 mt-1 break-words">
+            <h3 className="text-2xl sm:text-[1.75rem] font-extrabold text-[#163824] mt-1.5 break-words leading-tight">
               {formatCOP(ingresosCaja)}
             </h3>
-            <span className="block text-xs font-bold text-emerald-800 mt-1">
+            <span className="block text-xs font-medium text-[#3B664C] mt-1.5">
               Ventas cobradas de cacao
             </span>
           </div>
-          <div className="p-3 bg-emerald-200 rounded-2xl border-2 border-emerald-400 text-emerald-950 shrink-0">
-            <ArrowUpRight className="w-7 h-7" />
+          <div className="p-2.5 bg-[#DCECE1] rounded-xl text-[#1F5E3B] shrink-0">
+            <ArrowUpRight className="w-5 h-5" />
           </div>
         </div>
 
-        {/* Plata que salió */}
-        <div className="bg-rose-50 border-4 border-rose-600 p-5 rounded-3xl shadow-md flex items-start justify-between gap-3">
+        <div className="bg-[#FCF8F2]/96 border border-[#E6DAC8] p-5 rounded-2xl shadow-[0_8px_22px_-10px_rgba(18,9,3,0.42)] flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-xs font-black text-rose-900 uppercase tracking-wide">
+            <span className="text-[11px] font-bold text-[#8E3530] uppercase tracking-wider">
               Plata que salió
             </span>
-            <h3 className="text-2xl sm:text-3xl font-black text-rose-950 mt-1 break-words">
+            <h3 className="text-2xl sm:text-[1.75rem] font-extrabold text-[#6E221D] mt-1.5 break-words leading-tight">
               {formatCOP(egresosCaja)}
             </h3>
-            <span className="block text-xs font-bold text-rose-800 mt-1">
+            <span className="block text-xs font-medium text-[#8C4D49] mt-1.5">
               Jornales, abonos y fletes
             </span>
           </div>
-          <div className="p-3 bg-rose-200 rounded-2xl border-2 border-rose-400 text-rose-950 shrink-0">
-            <ArrowDownRight className="w-7 h-7" />
+          <div className="p-2.5 bg-[#F5DFDD] rounded-xl text-[#9E4540] shrink-0">
+            <ArrowDownRight className="w-5 h-5" />
           </div>
         </div>
       </section>
 
-      {/* 4. NAVEGACIÓN DE CONSULTA EN 3 BOTONES GRANDES Y SIN DUPLICADOS */}
+      {/* 4. NAVEGACIÓN DE CONSULTA EN 3 PESTAÑAS LIMPIAS */}
       <div
         role="tablist"
         aria-label="Listas de ventas, gastos y compradores"
-        className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#FAF6F0]/95 border-2 border-[#E6DDD0] p-2.5 rounded-3xl shadow-md"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[#FBF7F0]/96 border border-[#E5D7C3] p-2 rounded-2xl shadow-[0_6px_18px_-8px_rgba(18,9,3,0.35)]"
       >
         <button
           type="button"
           role="tab"
           aria-selected={subTab === 'ventas'}
           onClick={() => setSubTab('ventas')}
-          className={`px-4 py-3.5 rounded-2xl font-black text-base flex items-center justify-center gap-2.5 border-2 cursor-pointer transition-all ${
+          className={`px-4 py-2.5 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 border cursor-pointer transition-all ${
             subTab === 'ventas'
-              ? 'bg-[#005F3C] text-white border-emerald-950 shadow-md'
-              : 'bg-white text-stone-800 border-stone-300 hover:bg-stone-100'
+              ? 'bg-[#224A2C] text-white border-[#1C3D24] shadow-2xs'
+              : 'bg-white text-[#4D3624] border-[#E6DAC8] hover:bg-[#F5EFE4]'
           }`}
         >
-          <TrendingUp className="w-5 h-5 shrink-0" />
+          <TrendingUp className="w-4 h-4 shrink-0" />
           <span>Ventas realizadas</span>
-          <span className={`px-2 py-0.5 rounded-full text-xs font-black ${subTab === 'ventas' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-900'}`}>
+          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${subTab === 'ventas' ? 'bg-white/20 text-white' : 'bg-[#E4F1E7] text-[#1F5E3B]'}`}>
             {ventas.length}
           </span>
         </button>
@@ -530,15 +528,15 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
           role="tab"
           aria-selected={subTab === 'gastos'}
           onClick={() => setSubTab('gastos')}
-          className={`px-4 py-3.5 rounded-2xl font-black text-base flex items-center justify-center gap-2.5 border-2 cursor-pointer transition-all ${
+          className={`px-4 py-2.5 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 border cursor-pointer transition-all ${
             subTab === 'gastos'
-              ? 'bg-rose-800 text-white border-rose-950 shadow-md'
-              : 'bg-white text-stone-800 border-stone-300 hover:bg-stone-100'
+              ? 'bg-[#9E4540] text-white border-[#863834] shadow-2xs'
+              : 'bg-white text-[#4D3624] border-[#E6DAC8] hover:bg-[#F5EFE4]'
           }`}
         >
-          <ArrowDownRight className="w-5 h-5 shrink-0" />
+          <ArrowDownRight className="w-4 h-4 shrink-0" />
           <span>Gastos anotados</span>
-          <span className={`px-2 py-0.5 rounded-full text-xs font-black ${subTab === 'gastos' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-900'}`}>
+          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${subTab === 'gastos' ? 'bg-white/20 text-white' : 'bg-[#F5DFDD] text-[#982D26]'}`}>
             {gastosRegistrados.length}
           </span>
         </button>
@@ -548,15 +546,15 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
           role="tab"
           aria-selected={subTab === 'clientes'}
           onClick={() => setSubTab('clientes')}
-          className={`px-4 py-3.5 rounded-2xl font-black text-base flex items-center justify-center gap-2.5 border-2 cursor-pointer transition-all ${
+          className={`px-4 py-2.5 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 border cursor-pointer transition-all ${
             subTab === 'clientes'
-              ? 'bg-[#2C1A11] text-amber-50 border-stone-950 shadow-md'
-              : 'bg-white text-stone-800 border-stone-300 hover:bg-stone-100'
+              ? 'bg-[#241208] text-[#FAF2E6] border-[#1A0C05] shadow-2xs'
+              : 'bg-white text-[#4D3624] border-[#E6DAC8] hover:bg-[#F5EFE4]'
           }`}
         >
-          <Users className="w-5 h-5 shrink-0" />
+          <Users className="w-4 h-4 shrink-0" />
           <span>Mis compradores</span>
-          <span className={`px-2 py-0.5 rounded-full text-xs font-black ${subTab === 'clientes' ? 'bg-amber-400 text-[#1C0D02]' : 'bg-amber-100 text-amber-900'}`}>
+          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${subTab === 'clientes' ? 'bg-[#EAB964] text-[#241208]' : 'bg-[#EFE2C6] text-[#6B5024]'}`}>
             {clientes.length}
           </span>
         </button>
@@ -564,15 +562,15 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
       {/* 5. CONTENIDO PRINCIPAL SEGÚN LA PESTAÑA ACTIVA */}
       {subTab === 'ventas' ? (
-        <div className="bg-white border-3 border-stone-300 rounded-3xl p-5 sm:p-6 shadow-md space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-stone-200 pb-4">
+        <div className="bg-[#FCF8F2]/96 border border-[#E6DAC8] rounded-2xl p-5 sm:p-6 shadow-[0_8px_22px_-10px_rgba(18,9,3,0.4)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDE2D0] pb-4">
             <div>
-              <h3 className="text-xl sm:text-2xl font-black text-stone-900 flex items-center gap-2">
-                <TrendingUp className="w-6 h-6 text-emerald-700" />
+              <h3 className="text-lg sm:text-xl font-extrabold text-[#241208] flex items-center gap-2">
+                <TrendingUp className="w-5 h-5 text-[#224A2C]" />
                 Ventas de Cacao Registradas
               </h3>
-              <p className="text-xs sm:text-sm text-stone-600 font-semibold mt-0.5">
-                Toca "Ver recibo" o "Factura PDF" en cualquier venta para imprimirla o guardarla.
+              <p className="text-xs sm:text-sm text-[#6A523D] font-medium mt-0.5">
+                Toca &ldquo;Ver recibo&rdquo; o &ldquo;Factura PDF&rdquo; en cualquier venta para imprimirla o guardarla.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -580,7 +578,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                 type="button"
                 onClick={() => openSalesHistoryPrintWindow({ ventas, clientes, fincas, currentUserName })}
                 disabled={ventas.length === 0}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-stone-300 disabled:text-stone-500 text-white text-sm font-black shadow-sm transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#224A2C] hover:bg-[#295A36] disabled:bg-stone-300 disabled:text-stone-500 text-white text-xs sm:text-sm font-bold shadow-2xs transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
                 <Printer className="w-4 h-4" />
                 <span>Descargar PDF</span>
@@ -588,20 +586,21 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
               <VoiceHelpButton
                 textToRead="Lista de ventas realizadas. Muestra a quién vendiste, cuánto te pagaron y botones para ver el recibo o descargar el historial en PDF."
                 size="sm"
+                className="!rounded-lg !bg-white/85 hover:!bg-white !border !border-[#DFD2BE] !text-[#4D3624] !shadow-none"
               />
             </div>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="space-y-3">
             {ventas.length === 0 && (
-              <div className="p-6 rounded-2xl border-2 border-dashed border-stone-300 text-center space-y-3 bg-stone-50">
-                <p className="text-base text-stone-700 font-bold">
+              <div className="p-6 rounded-xl border border-dashed border-[#DFCBB0] text-center space-y-3 bg-white/80">
+                <p className="text-sm sm:text-base text-[#5E4735] font-semibold">
                   Todavía no has anotado ninguna venta.
                 </p>
                 <button
                   type="button"
                   onClick={() => setShowSaleModal(true)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm cursor-pointer shadow-sm"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#224A2C] hover:bg-[#295A36] text-white font-bold text-sm cursor-pointer shadow-2xs"
                 >
                   <TrendingUp className="w-4 h-4" />
                   Registrar mi primera venta
@@ -617,72 +616,70 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
               return (
                 <article
                   key={v.id}
-                  className={`p-4 sm:p-5 rounded-2xl border-2 border-l-8 space-y-3 transition-colors ${
-                    v.pagado
-                      ? 'bg-emerald-50/60 border-emerald-200 border-l-emerald-600'
-                      : 'bg-amber-50/70 border-amber-300 border-l-rose-600'
+                  className={`p-4 sm:p-5 rounded-xl bg-white/95 border border-[#E6DAC8] border-l-4 space-y-3 transition-colors ${
+                    v.pagado ? 'border-l-[#224A2C]' : 'border-l-[#B4534D]'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="space-y-1.5 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`text-xs font-black px-2.5 py-1 rounded-lg ${
+                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
                             v.pagado
-                              ? 'bg-emerald-700 text-white'
-                              : 'bg-rose-600 text-white'
+                              ? 'bg-[#E4F3E9] text-[#165130] border-[#A5D1B3]'
+                              : 'bg-[#FDECEB] text-[#982D26] border-[#E7B0AB]'
                           }`}
                         >
                           {v.pagado ? 'Pagada' : 'Fiado · Por cobrar'}
                         </span>
                         <span
-                          className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
+                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
                             esDirecta
-                              ? 'bg-amber-200 text-amber-950'
-                              : 'bg-stone-200 text-stone-800'
+                              ? 'bg-[#FDF3DF] text-[#7A4C0E] border-[#E6C88F]'
+                              : 'bg-[#F3ECE2] text-[#4D3624] border-[#DDD0BE]'
                           }`}
                         >
                           {esDirecta ? 'Directo de la elba' : 'De bodega'}
                         </span>
-                        <span className="text-xs font-bold text-stone-600 bg-white px-2.5 py-1 rounded-lg border border-stone-200">
+                        <span className="text-[11px] font-semibold text-[#6A523D] bg-[#FAF6F0] px-2.5 py-0.5 rounded-full border border-[#E6DAC8] font-mono">
                           {v.comprobanteNumero || 'VENTA'}
                         </span>
                       </div>
-                      <h4 className="text-xl font-black text-stone-900 break-words">{clienteVisible}</h4>
-                      <p className="text-sm font-semibold text-stone-600">
-                        Finca: <strong className="text-stone-800">{finca?.nombre || 'General'}</strong> · Fecha: <strong className="text-stone-800">{v.fecha}</strong>
+                      <h4 className="text-lg sm:text-xl font-extrabold text-[#241208] break-words">{clienteVisible}</h4>
+                      <p className="text-xs sm:text-sm font-medium text-[#6A523D]">
+                        Finca: <strong className="text-[#241208]">{finca?.nombre || 'General'}</strong> · Fecha: <strong className="text-[#241208]">{v.fecha}</strong>
                       </p>
                     </div>
 
                     <div className="sm:text-right shrink-0">
-                      <span className="text-2xl sm:text-3xl font-black text-emerald-950 block leading-tight">
+                      <span className="text-2xl sm:text-[1.75rem] font-extrabold text-[#163824] block leading-tight">
                         {formatCOP(v.totalVenta)}
                       </span>
-                      <span className="inline-block mt-1 text-xs sm:text-sm font-bold text-emerald-900 bg-white px-2.5 py-1 rounded-lg border border-emerald-300">
+                      <span className="inline-block mt-1 text-xs font-semibold text-[#2E543D] bg-[#F2F7F3] px-2.5 py-1 rounded-lg border border-[#D4E6D8]">
                         {v.kilosVendidos} Kg × {formatCOP(v.precioPorKg)}/Kg · {v.estadoCalidad === 'mal_estado' ? 'Mal estado' : 'Buen estado'}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t border-black/10">
-                    <span className="text-sm font-bold text-stone-700">
-                      Forma de pago: <strong className="text-stone-900">{metodoPagoLabel(v.metodoPago)}</strong>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t border-[#EFE5D6]">
+                    <span className="text-xs sm:text-sm font-medium text-[#6A523D]">
+                      Forma de pago: <strong className="text-[#241208]">{metodoPagoLabel(v.metodoPago)}</strong>
                     </span>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => setPrintedVentaTicket(v)}
-                        className="px-3.5 py-2 rounded-xl bg-white hover:bg-stone-100 text-emerald-900 border-2 border-emerald-400 text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                        className="px-3.5 py-1.5 rounded-lg bg-[#FAF6F0] hover:bg-[#F1E8DA] text-[#3B2616] border border-[#DFD2BE] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
-                        <Printer className="w-4 h-4" />
+                        <Printer className="w-3.5 h-3.5" />
                         Ver recibo
                       </button>
                       <button
                         type="button"
                         onClick={() => setInvoiceVenta(v)}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                        className="px-3.5 py-1.5 rounded-lg bg-[#241208] hover:bg-[#3A2011] text-[#FAF2E6] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
-                        <DollarSign className="w-4 h-4" />
+                        <DollarSign className="w-3.5 h-3.5 text-[#EAB964]" />
                         Factura PDF
                       </button>
                     </div>
@@ -694,14 +691,14 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
         </div>
       ) : subTab === 'gastos' ? (
         /* GASTOS ANOTADOS */
-        <div className="bg-white border-3 border-stone-300 rounded-3xl p-5 sm:p-6 shadow-md space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-stone-200 pb-4">
+        <div className="bg-[#FCF8F2]/96 border border-[#E6DAC8] rounded-2xl p-5 sm:p-6 shadow-[0_8px_22px_-10px_rgba(18,9,3,0.4)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDE2D0] pb-4">
             <div>
-              <h3 className="text-xl sm:text-2xl font-black text-stone-900 flex items-center gap-2">
-                <ArrowDownRight className="w-6 h-6 text-rose-600" />
+              <h3 className="text-lg sm:text-xl font-extrabold text-[#241208] flex items-center gap-2">
+                <ArrowDownRight className="w-5 h-5 text-[#9E4540]" />
                 Gastos Anotados ({gastosRegistrados.length})
               </h3>
-              <p className="text-xs sm:text-sm font-semibold text-stone-600 mt-0.5">
+              <p className="text-xs sm:text-sm font-medium text-[#6A523D] mt-0.5">
                 Pagos de jornales, abonos, transporte y herramientas de tu finca.
               </p>
             </div>
@@ -710,7 +707,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                 type="button"
                 onClick={() => openExpensesPrintWindow(gastosRegistrados, egresosCaja)}
                 disabled={gastosRegistrados.length === 0}
-                className="px-4 py-2.5 rounded-xl bg-rose-800 hover:bg-rose-900 disabled:bg-stone-300 disabled:text-stone-500 text-white text-sm font-black flex items-center gap-2 shadow-sm cursor-pointer disabled:cursor-not-allowed"
+                className="px-4 py-2 rounded-xl bg-[#9E4540] hover:bg-[#B2504A] disabled:bg-stone-300 disabled:text-stone-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-2xs cursor-pointer disabled:cursor-not-allowed transition-colors"
               >
                 <Printer className="w-4 h-4" />
                 Imprimir gastos
@@ -718,75 +715,103 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
               <VoiceHelpButton
                 textToRead={`Gastos anotados. Tienes ${gastosRegistrados.length} gastos registrados por un total de ${egresosCaja} pesos.`}
                 size="sm"
+                className="!rounded-lg !bg-white/85 hover:!bg-white !border !border-[#DFD2BE] !text-[#4D3624] !shadow-none"
               />
             </div>
           </div>
 
           {gastosRegistrados.length === 0 ? (
-            <div className="p-6 rounded-2xl border-2 border-dashed border-stone-300 text-center space-y-3 bg-stone-50">
-              <p className="text-base text-stone-700 font-bold">
+            <div className="p-6 rounded-xl border border-dashed border-[#DFCBB0] text-center space-y-3 bg-white/80">
+              <p className="text-sm sm:text-base text-[#5E4735] font-semibold">
                 Todavía no tienes gastos anotados.
               </p>
               <button
                 type="button"
                 onClick={() => setShowExpenseModal(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-black text-sm cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#9E4540] hover:bg-[#B2504A] text-white font-bold text-sm cursor-pointer shadow-2xs"
               >
                 <ArrowDownRight className="w-4 h-4" />
                 Anotar mi primer gasto
               </button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[600px]">
-                <thead>
-                  <tr className="bg-rose-50 border-b-2 border-rose-200 text-rose-900 text-xs font-black uppercase">
-                    <th className="p-3.5">Fecha</th>
-                    <th className="p-3.5">Tipo de gasto</th>
-                    <th className="p-3.5">Detalle</th>
-                    <th className="p-3.5 text-right">Valor pagado</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-200 text-sm sm:text-base font-bold text-stone-900">
-                  {gastosRegistrados.map((gasto) => (
-                    <tr key={gasto.id} className="hover:bg-rose-50/40">
-                      <td className="p-3.5 whitespace-nowrap">{gasto.fecha}</td>
-                      <td className="p-3.5">
-                        <span className="px-2.5 py-1 rounded-xl text-xs font-black bg-rose-100 text-rose-900 border border-rose-300">
-                          {CATEGORIA_GASTO_LABELS[gasto.categoria] || gasto.categoria}
-                        </span>
-                      </td>
-                      <td className="p-3.5">{gasto.concepto}</td>
-                      <td className="p-3.5 text-right font-black text-rose-800 whitespace-nowrap">
+            <>
+              {/* Vista en tarjetas para móvil */}
+              <div className="md:hidden space-y-3">
+                {gastosRegistrados.map((gasto) => (
+                  <div key={gasto.id} className="p-4 rounded-xl border border-[#ECD4D1] bg-white/95 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FDECEB] text-[#982D26] border border-[#E7B0AB]">
+                        {CATEGORIA_GASTO_LABELS[gasto.categoria] || gasto.categoria}
+                      </span>
+                      <span className="text-xs font-medium text-[#7A614A] whitespace-nowrap">{gasto.fecha}</span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-sm font-bold text-[#241208] break-words">{gasto.concepto}</p>
+                      <span className="text-base font-extrabold text-[#982D26] whitespace-nowrap shrink-0">
                         -{formatCOP(gasto.monto)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+                <div className="p-4 rounded-xl bg-[#FDF2F1] border border-[#E7B5B0] flex items-center justify-between text-sm font-extrabold text-[#6E221D]">
+                  <span className="uppercase">Total gastos ({gastosRegistrados.length})</span>
+                  <span>-{formatCOP(egresosCaja)}</span>
+                </div>
+              </div>
+
+              {/* Tabla en tablet y escritorio */}
+              <div className="hidden md:block overflow-x-auto rounded-xl border border-[#ECE1CF] bg-white/95">
+                <table className="w-full text-left border-collapse min-w-[600px]">
+                  <thead>
+                    <tr className="bg-[#F4ECDF] border-b border-[#E5D7C2] text-[#4A2E1A] text-xs font-bold uppercase">
+                      <th className="p-3.5">Fecha</th>
+                      <th className="p-3.5">Tipo de gasto</th>
+                      <th className="p-3.5">Detalle</th>
+                      <th className="p-3.5 text-right">Valor pagado</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0E6D7] text-sm font-semibold text-[#241208]">
+                    {gastosRegistrados.map((gasto) => (
+                      <tr key={gasto.id} className="hover:bg-[#FAF5EC]">
+                        <td className="p-3.5 whitespace-nowrap text-[#5E4735]">{gasto.fecha}</td>
+                        <td className="p-3.5">
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FDECEB] text-[#982D26] border border-[#E7B0AB]">
+                            {CATEGORIA_GASTO_LABELS[gasto.categoria] || gasto.categoria}
+                          </span>
+                        </td>
+                        <td className="p-3.5">{gasto.concepto}</td>
+                        <td className="p-3.5 text-right font-extrabold text-[#982D26] whitespace-nowrap">
+                          -{formatCOP(gasto.monto)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[#FDF2F1] border-t border-[#E7B5B0] text-sm font-extrabold">
+                      <td colSpan={3} className="p-3.5 text-[#6E221D] uppercase">
+                        Total gastos ({gastosRegistrados.length})
+                      </td>
+                      <td className="p-3.5 text-right text-[#982D26] whitespace-nowrap">
+                        -{formatCOP(egresosCaja)}
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-rose-50 border-t-2 border-rose-300 text-sm sm:text-base font-black">
-                    <td colSpan={3} className="p-3.5 text-rose-950 uppercase">
-                      Total gastos ({gastosRegistrados.length})
-                    </td>
-                    <td className="p-3.5 text-right text-rose-800 whitespace-nowrap">
-                      -{formatCOP(egresosCaja)}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                  </tfoot>
+                </table>
+              </div>
+            </>
           )}
         </div>
       ) : (
         /* MIS COMPRADORES */
-        <div className="bg-white border-3 border-stone-300 rounded-3xl p-5 sm:p-6 shadow-md space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-stone-200 pb-4">
+        <div className="bg-[#FCF8F2]/96 border border-[#E6DAC8] rounded-2xl p-5 sm:p-6 shadow-[0_8px_22px_-10px_rgba(18,9,3,0.4)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDE2D0] pb-4">
             <div>
-              <h3 className="text-xl sm:text-2xl font-black text-stone-900 flex items-center gap-2">
-                <Users className="w-6 h-6 text-[#2C1A11]" />
+              <h3 className="text-lg sm:text-xl font-extrabold text-[#241208] flex items-center gap-2">
+                <Users className="w-5 h-5 text-[#241208]" />
                 Mis Compradores de Cacao
               </h3>
-              <p className="text-xs sm:text-sm text-stone-600 font-semibold mt-0.5">
+              <p className="text-xs sm:text-sm text-[#6A523D] font-medium mt-0.5">
                 Guarda aquí cooperativas o compradores frecuentes para elegirlos rápido al vender.
               </p>
             </div>
@@ -794,41 +819,41 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
             <button
               type="button"
               onClick={() => setShowAddClienteModal(true)}
-              className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="px-4 py-2 rounded-xl bg-[#224A2C] hover:bg-[#295A36] text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
             >
-              <Plus className="w-4 h-4 stroke-[3]" />
+              <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Agregar comprador</span>
             </button>
           </div>
 
           {clientes.length === 0 ? (
-            <div className="p-6 rounded-2xl border-2 border-dashed border-stone-300 text-center space-y-3 bg-stone-50">
-              <p className="text-base text-stone-700 font-bold">
+            <div className="p-6 rounded-xl border border-dashed border-[#DFCBB0] text-center space-y-3 bg-white/80">
+              <p className="text-sm sm:text-base text-[#5E4735] font-semibold">
                 Todavía no tienes compradores guardados.
               </p>
-              <p className="text-sm text-stone-600">
+              <p className="text-xs sm:text-sm text-[#7A614A]">
                 Agrégales su nombre y teléfono para no tener que escribirlos cada vez que vendas cacao.
               </p>
               <button
                 type="button"
                 onClick={() => setShowAddClienteModal(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#224A2C] hover:bg-[#295A36] text-white font-bold text-sm cursor-pointer shadow-2xs"
               >
-                <Plus className="w-4 h-4 stroke-[3]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 Agregar primer comprador
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {clientes.map((c) => (
-                <div key={c.id} className="p-4 rounded-2xl bg-[#FAF6F0] border-2 border-stone-300 space-y-2">
-                  <span className="inline-block bg-amber-200 text-amber-950 text-xs font-black px-2.5 py-0.5 rounded-lg">
+                <div key={c.id} className="p-4 rounded-xl bg-white/95 border border-[#E6DAC8] space-y-1.5">
+                  <span className="inline-block bg-[#EFE2C6] text-[#6B5024] text-[11px] font-bold px-2.5 py-0.5 rounded-full">
                     {tipoClienteLabel(c.tipoCliente)}
                   </span>
-                  <h4 className="text-lg font-black text-stone-900">{c.nombre}</h4>
-                  <p className="text-sm text-stone-700 font-semibold">Documento: {c.documento}</p>
-                  <p className="text-sm text-stone-700 font-semibold">Teléfono: {c.telefono}</p>
-                  <p className="text-sm text-stone-700 font-semibold">Lugar: {c.municipio}</p>
+                  <h4 className="text-base font-extrabold text-[#241208]">{c.nombre}</h4>
+                  <p className="text-xs text-[#6A523D] font-medium">Documento: <strong className="text-[#241208]">{c.documento}</strong></p>
+                  <p className="text-xs text-[#6A523D] font-medium">Teléfono: <strong className="text-[#241208]">{c.telefono}</strong></p>
+                  <p className="text-xs text-[#6A523D] font-medium">Lugar: <strong className="text-[#241208]">{c.municipio}</strong></p>
                 </div>
               ))}
             </div>
@@ -838,43 +863,56 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
       {/* MODAL PARA REGISTRAR VENTA (REQUISITO CLAVE Y AUTOMATIZACIÓN DE CAJA) */}
       {showSaleModal && (
-        <div className="fixed inset-0 z-50 bg-stone-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border-4 border-emerald-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl animate-scaleUp">
-            <div className="flex items-center justify-between border-b-2 border-emerald-100 pb-2">
-              <h3 className="text-2xl font-black text-stone-900 flex items-center gap-2">
-                <TrendingUp className="w-7 h-7 text-emerald-700" />
-                Registrar Nueva Venta de Cacao
-              </h3>
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fadeIn"
+          onClick={() => setShowSaleModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-[#FCF8F2] border border-[#E5D7C3] rounded-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl animate-scaleUp"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[#EDE2D0] pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E4F1E7] text-[#224A2C] shrink-0">
+                  <TrendingUp className="w-5 h-5" />
+                </span>
+                <h3 className="text-lg sm:text-xl font-bold font-serif text-[#241208]">
+                  Registrar Nueva Venta de Cacao
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowSaleModal(false)}
-                className="p-1 rounded-lg bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer"
+                aria-label="Cerrar ventana"
+                className="p-1.5 rounded-lg text-[#6A523D] hover:bg-[#EFE6D8] cursor-pointer shrink-0 transition-colors"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleRegisterSale} className="space-y-4">
               {/* Modo de venta: De bodega vs Directo de la elba */}
               <div>
-                <span className="block text-sm font-extrabold text-stone-800 mb-1.5">
+                <span className="block text-xs font-bold text-[#5E4735] mb-1.5">
                   ¿De dónde sale el cacao que vendiste?
                 </span>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => {
                       setModoVenta('bodega');
                       setSaleError('');
                     }}
-                    className={`p-3 rounded-2xl border-2 text-left transition-colors cursor-pointer ${
+                    className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
                       modoVenta === 'bodega'
-                        ? 'bg-emerald-50 border-emerald-600 text-emerald-950'
-                        : 'bg-stone-50 border-stone-300 text-stone-700 hover:bg-stone-100'
+                        ? 'bg-[#EEF6F0] border-[#224A2C] text-[#163824] ring-1 ring-[#224A2C]/20'
+                        : 'bg-white border-[#DFD2BE] text-[#5E4735] hover:bg-[#F5EFE4]'
                     }`}
                   >
-                    <span className="block text-sm font-black">De bodega</span>
-                    <span className="block text-xs font-semibold opacity-75 mt-0.5">
+                    <span className="block text-sm font-extrabold">De bodega</span>
+                    <span className="block text-xs font-medium opacity-80 mt-0.5">
                       Ya pesado ({disponibleBuenEstado + disponibleMalEstado} Kg disp.)
                     </span>
                   </button>
@@ -886,14 +924,14 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                       setSelectedRecoleccionId('');
                       setSaleError('');
                     }}
-                    className={`p-3 rounded-2xl border-2 text-left transition-colors cursor-pointer ${
+                    className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
                       modoVenta === 'directa'
-                        ? 'bg-amber-50 border-amber-600 text-amber-950'
-                        : 'bg-stone-50 border-stone-300 text-stone-700 hover:bg-stone-100'
+                        ? 'bg-[#FDF6E9] border-[#C88424] text-[#5D3B0B] ring-1 ring-[#C88424]/20'
+                        : 'bg-white border-[#DFD2BE] text-[#5E4735] hover:bg-[#F5EFE4]'
                     }`}
                   >
-                    <span className="block text-sm font-black">Directo de la elba</span>
-                    <span className="block text-xs font-semibold opacity-75 mt-0.5">
+                    <span className="block text-sm font-extrabold">Directo de la elba</span>
+                    <span className="block text-xs font-medium opacity-80 mt-0.5">
                       Pesado donde el comprador
                     </span>
                   </button>
@@ -902,15 +940,15 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
               {/* Cliente */}
               <div>
-                <label className="block text-sm font-extrabold text-stone-800 mb-1">
-                  1. ¿A quién le vendiste? (Escribe el nombre del comprador):
+                <label className="block text-xs font-bold text-[#5E4735] mb-1">
+                  1. ¿A quién le vendiste? (Escribe el nombre del comprador)
                 </label>
                 <input
                   list="clientes-venta"
                   value={clienteNombreSale}
                   onChange={(e) => setClienteNombreSale(e.target.value)}
                   placeholder="Ej: Cooperativa Cacaotera, Juan Pérez..."
-                  className="w-full p-3 rounded-2xl border-2 border-stone-300 font-bold text-lg text-stone-900 bg-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFD2BE] bg-white font-semibold text-sm sm:text-base text-[#241208] outline-none focus:border-[#224A2C] focus:ring-2 focus:ring-[#224A2C]/15"
                 />
                 <datalist id="clientes-venta">
                   {clientes.map((c) => (
@@ -921,8 +959,8 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
               {/* Finca de Origen */}
               <div>
-                <label className="block text-sm font-extrabold text-stone-800 mb-1">
-                  2. ¿De qué finca proviene el cacao?:
+                <label className="block text-xs font-bold text-[#5E4735] mb-1">
+                  2. ¿De qué finca proviene el cacao?
                 </label>
                 <select
                   value={fincaIdSale}
@@ -932,7 +970,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                     setKilosVendidos('');
                     setSaleError('');
                   }}
-                  className="w-full p-3 rounded-2xl border-2 border-stone-300 font-bold text-base text-stone-900 bg-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFD2BE] bg-white font-semibold text-sm text-[#241208] outline-none focus:border-[#224A2C] focus:ring-2 focus:ring-[#224A2C]/15"
                 >
                   {fincas.map(f => (
                     <option key={f.id} value={f.id}>{f.nombre}</option>
@@ -943,8 +981,8 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
               {/* Combo de Cosechas con saldo disponible (solo en modo bodega) */}
               {modoVenta === 'bodega' && (
                 <div>
-                  <label className="block text-sm font-extrabold text-stone-800 mb-1">
-                    3. ¿Qué cosecha con saldo vas a vender?:
+                  <label className="block text-xs font-bold text-[#5E4735] mb-1">
+                    3. ¿Qué cosecha con saldo vas a vender?
                   </label>
                   <select
                     value={selectedRecoleccionId}
@@ -954,7 +992,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                       if (!nextId) setKilosVendidos('');
                       setSaleError('');
                     }}
-                    className="w-full p-3 rounded-2xl border-2 border-amber-400 font-bold text-sm sm:text-base text-stone-900 bg-amber-50/40"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5C891] bg-[#FDF6E9] font-semibold text-sm text-[#241208] outline-none focus:border-[#C88424] focus:ring-2 focus:ring-[#C88424]/15"
                   >
                     <option value="">
                       Todas las disponibles en bodega ({disponibleBuenEstado} Kg bueno / {disponibleMalEstado} Kg mal)
@@ -970,10 +1008,10 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
               {/* Estado / Calidad del cacao */}
               <div>
-                <span className="block text-sm font-extrabold text-stone-800 mb-2">
-                  {modoVenta === 'bodega' ? '4. Tipo de cacao a vender:' : '3. Tipo de cacao vendido:'}
+                <span className="block text-xs font-bold text-[#5E4735] mb-1.5">
+                  {modoVenta === 'bodega' ? '4. Tipo de cacao a vender' : '3. Tipo de cacao vendido'}
                 </span>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {([
                     ['buen_estado', 'Buen estado', kilosBuenParaVenta],
                     ['mal_estado', 'Mal estado (menor calidad)', kilosMalParaVenta]
@@ -983,14 +1021,14 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                     return (
                       <label
                         key={value}
-                        className={`p-3 rounded-2xl border-2 font-black transition-colors ${
+                        className={`p-3 rounded-xl border font-bold transition-colors ${
                           disabled
-                            ? 'bg-stone-100 border-stone-200 text-stone-400 cursor-not-allowed'
+                            ? 'bg-[#F3ECE2] border-[#E6DAC8] text-[#9A8774] cursor-not-allowed'
                             : active
                               ? value === 'mal_estado'
-                                ? 'bg-rose-100 border-rose-600 text-rose-950 cursor-pointer'
-                                : 'bg-emerald-100 border-emerald-600 text-emerald-950 cursor-pointer'
-                              : 'bg-stone-50 border-stone-300 text-stone-700 cursor-pointer hover:bg-stone-100'
+                                ? 'bg-[#FDF2F1] border-[#9E4540] text-[#78251F] cursor-pointer ring-1 ring-[#9E4540]/20'
+                                : 'bg-[#EEF6F0] border-[#224A2C] text-[#163824] cursor-pointer ring-1 ring-[#224A2C]/20'
+                              : 'bg-white border-[#DFD2BE] text-[#5E4735] cursor-pointer hover:bg-[#F5EFE4]'
                         }`}
                       >
                         <div className="flex items-center">
@@ -1004,12 +1042,12 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                               setEstadoCalidadSale(value);
                               setSaleError('');
                             }}
-                            className="mr-2"
+                            className="mr-2 accent-[#224A2C]"
                           />
                           <span className="text-sm">{label}</span>
                         </div>
                         {modoVenta === 'bodega' && (
-                          <span className="block text-xs font-bold mt-1 ml-5">
+                          <span className="block text-xs font-medium mt-1 ml-5 opacity-85">
                             {disp > 0 ? `${disp} Kg disponibles` : 'Sin kilos en bodega'}
                           </span>
                         )}
@@ -1020,17 +1058,20 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
               </div>
 
               {(saleError || superaDisponible) && (
-                <div className="p-3 rounded-2xl border-2 border-rose-300 bg-rose-50 text-rose-900 text-xs font-black">
-                  {saleError || `Solo tienes ${disponibleSeleccionado} Kg disponibles en bodega en ${estadoCalidadSale === 'mal_estado' ? 'mal estado' : 'buen estado'}.`}
+                <div role="alert" className="flex items-start gap-2 p-3 rounded-xl border border-[#E7B5B0] bg-[#FDF2F1] text-[#8A2922] text-xs font-bold">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {saleError || `Solo tienes ${disponibleSeleccionado} Kg disponibles en bodega en ${estadoCalidadSale === 'mal_estado' ? 'mal estado' : 'buen estado'}.`}
+                  </span>
                 </div>
               )}
 
               {/* Kilos y Precio por Kg */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-sm font-extrabold text-stone-800">
-                      Kilos Vendidos (Kg):
+                    <label className="block text-xs font-bold text-[#5E4735]">
+                      Kilos vendidos (Kg)
                     </label>
                     {modoVenta === 'bodega' && disponibleSeleccionado > 0 && (
                       <button
@@ -1039,7 +1080,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                           setKilosVendidos(String(disponibleSeleccionado));
                           setSaleError('');
                         }}
-                        className="text-[11px] font-black text-emerald-800 underline hover:text-emerald-950 cursor-pointer"
+                        className="text-[11px] font-bold text-[#224A2C] underline hover:text-[#163824] cursor-pointer"
                       >
                         Todo ({disponibleSeleccionado} Kg)
                       </button>
@@ -1064,20 +1105,20 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                       setKilosVendidos(e.target.value);
                       setSaleError('');
                     }}
-                    className={`w-full p-3 rounded-2xl border-2 font-black text-2xl ${
+                    className={`w-full px-3.5 py-2.5 rounded-xl border font-extrabold text-xl outline-none ${
                       modoVenta === 'bodega' && disponibleSeleccionado <= 0
-                        ? 'border-stone-300 bg-stone-100 text-stone-400 cursor-not-allowed'
+                        ? 'border-[#E6DAC8] bg-[#F3ECE2] text-[#9A8774] cursor-not-allowed'
                         : superaDisponible
-                          ? 'border-rose-500 bg-rose-50 text-rose-950'
-                          : 'border-emerald-500 text-emerald-950'
+                          ? 'border-[#C85A53] bg-[#FDF2F1] text-[#8A2922]'
+                          : 'border-[#B9D3C0] bg-white text-[#163824] focus:border-[#224A2C] focus:ring-2 focus:ring-[#224A2C]/15'
                     }`}
                   />
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-sm font-extrabold text-stone-800">
-                      Precio por Kg ($ COP):
+                    <label className="block text-xs font-bold text-[#5E4735]">
+                      Precio por Kg ($ COP)
                     </label>
                     {precioReferenciaHoy !== null && (
                       <button
@@ -1086,7 +1127,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                           setPrecioPorKg(String(precioReferenciaHoy));
                           setSaleError('');
                         }}
-                        className="text-[11px] font-black text-emerald-800 underline hover:text-emerald-950 cursor-pointer"
+                        className="text-[11px] font-bold text-[#224A2C] underline hover:text-[#163824] cursor-pointer"
                       >
                         Ref. hoy ({formatCOP(precioReferenciaHoy)})
                       </button>
@@ -1104,10 +1145,10 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                       setPrecioPorKg(e.target.value);
                       setSaleError('');
                     }}
-                    className={`w-full p-3 rounded-2xl border-2 font-black text-2xl ${
+                    className={`w-full px-3.5 py-2.5 rounded-xl border font-extrabold text-xl outline-none ${
                       modoVenta === 'bodega' && disponibleSeleccionado <= 0
-                        ? 'border-stone-300 bg-stone-100 text-stone-400 cursor-not-allowed'
-                        : 'border-emerald-500 text-emerald-950'
+                        ? 'border-[#E6DAC8] bg-[#F3ECE2] text-[#9A8774] cursor-not-allowed'
+                        : 'border-[#B9D3C0] bg-white text-[#163824] focus:border-[#224A2C] focus:ring-2 focus:ring-[#224A2C]/15'
                     }`}
                   />
                 </div>
@@ -1115,17 +1156,17 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
               {/* Estado del pago: Pagado vs Pendiente/Fiado */}
               <div>
-                <span className="block text-sm font-extrabold text-stone-800 mb-1.5">
+                <span className="block text-xs font-bold text-[#5E4735] mb-1.5">
                   ¿Ya te pagaron esta venta?
                 </span>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setPagadoSale(true)}
-                    className={`p-2.5 rounded-2xl border-2 text-xs sm:text-sm font-black transition-colors cursor-pointer ${
+                    className={`p-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                       pagadoSale
-                        ? 'bg-emerald-100 border-emerald-600 text-emerald-950'
-                        : 'bg-stone-50 border-stone-300 text-stone-700'
+                        ? 'bg-[#EEF6F0] border-[#224A2C] text-[#163824]'
+                        : 'bg-white border-[#DFD2BE] text-[#5E4735] hover:bg-[#F5EFE4]'
                     }`}
                   >
                     Sí, ya me pagaron
@@ -1133,10 +1174,10 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setPagadoSale(false)}
-                    className={`p-2.5 rounded-2xl border-2 text-xs sm:text-sm font-black transition-colors cursor-pointer ${
+                    className={`p-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                       !pagadoSale
-                        ? 'bg-amber-100 border-amber-600 text-amber-950'
-                        : 'bg-stone-50 border-stone-300 text-stone-700'
+                        ? 'bg-[#FDF6E9] border-[#C88424] text-[#5D3B0B]'
+                        : 'bg-white border-[#DFD2BE] text-[#5E4735] hover:bg-[#F5EFE4]'
                     }`}
                   >
                     No, quedó fiado (pendiente)
@@ -1145,30 +1186,30 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
               </div>
 
               {/* Total Calculado Automático */}
-              <div className="bg-emerald-950 text-emerald-100 p-4 rounded-2xl border-2 border-emerald-500 text-center">
-                <span className="block text-xs font-bold text-emerald-300 uppercase">VALOR TOTAL DE LA VENTA</span>
-                <span className="text-3xl font-black text-emerald-200 block mt-1">{formatCOP(totalVentaCOP)}</span>
-                <span className="text-xs text-emerald-300 font-semibold block mt-1">
+              <div className="bg-gradient-to-br from-[#241208] to-[#3A2011] text-[#FAF2E6] p-4 rounded-xl border border-[#C99546]/50 text-center shadow-md">
+                <span className="block text-[11px] font-bold text-[#EAB964] uppercase tracking-wider">Valor total de la venta</span>
+                <span className="text-3xl font-extrabold text-white block mt-1 tabular-nums">{formatCOP(totalVentaCOP)}</span>
+                <span className="text-xs text-[#E4D1B8] font-medium block mt-1">
                   {pagadoSale
-                    ? '⚡ Se sumará automáticamente a la caja diaria de hoy.'
-                    : '⏳ Quedará registrada como pendiente por cobrar (no entra a caja todavía).'}
+                    ? 'Se sumará automáticamente a la caja diaria de hoy.'
+                    : 'Quedará registrada como pendiente por cobrar (no entra a caja todavía).'}
                 </span>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-[#EDE2D0]">
                 <button
                   type="button"
                   onClick={() => setShowSaleModal(false)}
-                  className="px-4 py-3 rounded-2xl bg-stone-200 font-bold text-stone-800"
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-[#DFD2BE] bg-white hover:bg-[#F5EFE4] font-bold text-sm text-[#4D3624] cursor-pointer transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={(modoVenta === 'bodega' && disponibleSeleccionado <= 0) || superaDisponible || kilosNum <= 0 || precioNum <= 0}
-                  className="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-stone-300 disabled:text-stone-500 disabled:border-stone-400 disabled:cursor-not-allowed text-white font-black text-lg border-2 border-emerald-900 shadow-xl cursor-pointer"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#224A2C] hover:bg-[#295A36] disabled:bg-[#D8CFC2] disabled:text-[#7E7060] disabled:cursor-not-allowed text-white font-bold text-sm shadow-2xs cursor-pointer transition-colors"
                 >
-                  ¡Confirmar Venta!
+                  Confirmar venta
                 </button>
               </div>
             </form>
@@ -1178,16 +1219,38 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
       {/* MODAL PARA REGISTRAR GASTO EN CAJA */}
       {showExpenseModal && (
-        <div className="fixed inset-0 z-50 bg-stone-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border-4 border-rose-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <h3 className="text-xl font-black text-stone-900 flex items-center gap-2">
-              <ArrowDownRight className="w-6 h-6 text-rose-600" />
-              Registrar Salida de Dinero / Gasto
-            </h3>
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fadeIn"
+          onClick={() => setShowExpenseModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-[#FCF8F2] border border-[#E5D7C3] rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl animate-scaleUp"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[#EDE2D0] pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F5DFDD] text-[#9E4540] shrink-0">
+                  <ArrowDownRight className="w-5 h-5" />
+                </span>
+                <h3 className="text-lg sm:text-xl font-bold font-serif text-[#241208]">
+                  Registrar Gasto
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExpenseModal(false)}
+                aria-label="Cerrar ventana"
+                className="p-1.5 rounded-lg text-[#6A523D] hover:bg-[#EFE6D8] cursor-pointer shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-            <form onSubmit={handleRegisterExpense} className="space-y-3">
+            <form onSubmit={handleRegisterExpense} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold text-stone-800 mb-1">Categoría:</label>
+                <label className="block text-xs font-bold text-[#5E4735] mb-1">Categoría</label>
                 <select
                   value={categoriaGasto}
                   onChange={(e) => {
@@ -1198,7 +1261,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                       setValorPorJornal('');
                     }
                   }}
-                  className="w-full p-2.5 rounded-xl border-2 border-stone-300 font-bold text-sm bg-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFD2BE] bg-white font-semibold text-sm text-[#241208] outline-none focus:border-[#9E4540] focus:ring-2 focus:ring-[#9E4540]/15"
                 >
                   <option value="pago_jornales">Pago de Jornales</option>
                   <option value="insumos_fertilizante">Insumos y Fertilizantes</option>
@@ -1210,10 +1273,10 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
               </div>
 
               {categoriaGasto === 'pago_jornales' && (
-                <div className="space-y-2.5 p-3 rounded-2xl bg-amber-50 border-2 border-amber-300">
+                <div className="space-y-2.5 p-3.5 rounded-xl bg-[#FDF6E9] border border-[#E5C891]">
                   <div>
-                    <label className="block text-xs font-black text-amber-950 mb-1">
-                      Jornales registrados en cosechas:
+                    <label className="block text-xs font-bold text-[#6B4A14] mb-1">
+                      Jornales registrados en cosechas
                     </label>
                     <select
                       value={selectedJornalRecoleccionId}
@@ -1231,7 +1294,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                           }
                         }
                       }}
-                      className="w-full p-2.5 rounded-xl border-2 border-amber-400 font-bold text-sm bg-white text-stone-900"
+                      className="w-full px-3 py-2 rounded-xl border border-[#E2C285] font-semibold text-sm bg-white text-[#241208] outline-none focus:border-[#C88424]"
                     >
                       <option value="">
                         {recoleccionesConJornales.length > 0
@@ -1252,9 +1315,9 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
                   {selectedJornalRecoleccion && (
                     <div>
-                      <label className="block text-xs font-bold text-amber-900 mb-1">
+                      <label className="block text-xs font-bold text-[#6B4A14] mb-1">
                         Valor por jornal ($ COP) — {selectedJornalRecoleccion.jornalesUtilizados}{' '}
-                        {selectedJornalRecoleccion.jornalesUtilizados === 1 ? 'jornal' : 'jornales'}:
+                        {selectedJornalRecoleccion.jornalesUtilizados === 1 ? 'jornal' : 'jornales'}
                       </label>
                       <input
                         type="number"
@@ -1270,7 +1333,7 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                             unit > 0 ? String(Math.round(selectedJornalRecoleccion.jornalesUtilizados * unit)) : ''
                           );
                         }}
-                        className="w-full p-2.5 rounded-xl border-2 border-amber-400 font-black text-base text-amber-950 bg-white"
+                        className="w-full px-3 py-2 rounded-xl border border-[#E2C285] font-bold text-base text-[#241208] bg-white outline-none focus:border-[#C88424]"
                       />
                     </div>
                   )}
@@ -1278,19 +1341,19 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
               )}
 
               <div>
-                <label className="block text-xs font-bold text-stone-800">Concepto del Gasto:</label>
+                <label className="block text-xs font-bold text-[#5E4735] mb-1">Concepto del gasto</label>
                 <input
                   type="text"
                   required
                   placeholder="Ej: Pago 2 Jornales de recolección"
                   value={conceptoGasto}
                   onChange={(e) => setConceptoGasto(e.target.value)}
-                  className="w-full p-3 rounded-2xl border-2 border-stone-300 font-bold text-base text-stone-900"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFD2BE] bg-white font-semibold text-sm sm:text-base text-[#241208] outline-none focus:border-[#9E4540] focus:ring-2 focus:ring-[#9E4540]/15"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-800">Monto pagado ($ COP):</label>
+                <label className="block text-xs font-bold text-[#5E4735] mb-1">Monto pagado ($ COP)</label>
                 <input
                   type="number"
                   required
@@ -1299,23 +1362,23 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
                   placeholder="Ej: 160000"
                   value={montoGasto}
                   onChange={(e) => setMontoGasto(e.target.value)}
-                  className="w-full p-3 rounded-2xl border-2 border-rose-400 font-black text-2xl text-rose-950 bg-rose-50"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7B5B0] bg-[#FDF2F1] font-extrabold text-xl text-[#8A2922] outline-none focus:border-[#9E4540] focus:ring-2 focus:ring-[#9E4540]/15"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-[#EDE2D0]">
                 <button
                   type="button"
                   onClick={() => setShowExpenseModal(false)}
-                  className="px-4 py-2 rounded-xl bg-stone-200 font-bold text-xs"
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-[#DFD2BE] bg-white hover:bg-[#F5EFE4] font-bold text-sm text-[#4D3624] cursor-pointer transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-rose-700 text-white font-bold text-sm"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#9E4540] hover:bg-[#B2504A] text-white font-bold text-sm shadow-2xs cursor-pointer transition-colors"
                 >
-                  Guardar Gasto
+                  Guardar gasto
                 </button>
               </div>
             </form>
@@ -1325,53 +1388,64 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
       {/* MODAL PARA IMPRIMIR COMPROBANTE DE VENTA */}
       {printedVentaTicket && (
-        <div className="fixed inset-0 z-50 bg-stone-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border-4 border-stone-900 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl font-mono">
-            <div className="text-center border-b-2 border-dashed border-stone-400 pb-3">
-              <h4 className="text-xl font-black font-sans uppercase">ADSO CACAO</h4>
-              <p className="text-xs">COMPROBANTE DE VENTA DE CACAO</p>
-              <p className="text-xs">{printedVentaTicket.comprobanteNumero}</p>
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fadeIn"
+          onClick={() => setPrintedVentaTicket(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-[#FCF8F2] border border-[#E5D7C3] rounded-2xl max-w-sm w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl font-mono animate-scaleUp"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-center border-b border-dashed border-[#CDBCA5] pb-3.5 relative">
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#241208] text-[#EAB964] font-sans text-[10px] font-bold uppercase tracking-wider mb-1.5">
+                Comprobante
+              </span>
+              <h4 className="text-xl font-bold font-serif text-[#241208] tracking-tight">AppCacao · ADSO</h4>
+              <p className="text-[11px] font-sans text-[#6A523D] mt-0.5">Comprobante de venta de cacao</p>
+              <p className="text-xs font-bold text-[#3B2616] mt-1">{printedVentaTicket.comprobanteNumero}</p>
             </div>
 
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span>Fecha:</span>
-                <span className="font-bold">{printedVentaTicket.fecha}</span>
+            <div className="space-y-2.5 text-xs text-[#4A3525] bg-white rounded-xl border border-[#ECE1CF] p-3.5">
+              <div className="flex justify-between gap-2">
+                <span className="text-[#7A614A]">Fecha:</span>
+                <span className="font-bold text-[#241208]">{printedVentaTicket.fecha}</span>
               </div>
-              <div className="flex justify-between">
-                <span>Comprador:</span>
-                <span className="font-bold">{clientes.find((c) => c.id === printedVentaTicket.clienteId)?.nombre || printedVentaTicket.clienteNombre || 'Cliente'}</span>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#7A614A]">Comprador:</span>
+                <span className="font-bold text-[#241208] text-right">{clientes.find((c) => c.id === printedVentaTicket.clienteId)?.nombre || printedVentaTicket.clienteNombre || 'Cliente'}</span>
               </div>
-              <div className="flex justify-between">
-                <span>Kilos Vendidos:</span>
-                <span className="font-bold">{printedVentaTicket.kilosVendidos} Kg</span>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#7A614A]">Kilos vendidos:</span>
+                <span className="font-bold text-[#241208]">{printedVentaTicket.kilosVendidos} Kg</span>
               </div>
-              <div className="flex justify-between">
-                <span>Precio / Kg:</span>
-                <span className="font-bold">{formatCOP(printedVentaTicket.precioPorKg)}</span>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#7A614A]">Precio / Kg:</span>
+                <span className="font-bold text-[#241208]">{formatCOP(printedVentaTicket.precioPorKg)}</span>
               </div>
-              <div className="flex justify-between text-sm font-black border-t border-b py-2 my-2">
-                <span>TOTAL RECAUDADO:</span>
+              <div className="flex justify-between gap-2 text-sm font-extrabold text-[#163824] border-t border-dashed border-[#DFD2BE] pt-2.5 mt-2">
+                <span>TOTAL:</span>
                 <span>{formatCOP(printedVentaTicket.totalVenta)}</span>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 font-sans">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1 font-sans">
               <button
                 type="button"
                 onClick={() => setPrintedVentaTicket(null)}
-                className="px-4 py-2 rounded-xl bg-stone-200 font-bold text-xs"
+                className="w-full sm:w-auto px-4 py-2 rounded-xl border border-[#DFD2BE] bg-white hover:bg-[#F5EFE4] text-[#4D3624] font-bold text-xs cursor-pointer transition-colors"
               >
                 Cerrar
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  window.print();
+                  openSaleReceiptPrintWindow(printedVentaTicket, clientes, fincas);
                 }}
-                className="px-4 py-2 rounded-xl bg-stone-900 text-white font-bold text-xs flex items-center gap-1"
+                className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#241208] hover:bg-[#3A2011] text-[#FAF2E6] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
-                <Printer className="w-4 h-4" /> Imprimir
+                <Printer className="w-3.5 h-3.5 text-[#EAB964]" /> Imprimir
               </button>
             </div>
           </div>
@@ -1380,40 +1454,68 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
       {/* MODAL DE VISTA PREVIA Y GENERACIÓN DE FACTURA PDF */}
       {invoiceVenta && (
-        <div className="fixed inset-0 z-50 bg-stone-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border-4 border-lime-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b-2 border-lime-100 pb-2">
-              <h3 className="text-xl font-black text-stone-900 flex items-center gap-2">
-                <DollarSign className="w-6 h-6 text-lime-700" />
-                Factura Lista
-              </h3>
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fadeIn"
+          onClick={() => setInvoiceVenta(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-[#FCF8F2] border border-[#E5D7C3] rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl animate-scaleUp"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[#EDE2D0] pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E4F1E7] text-[#224A2C] shrink-0">
+                  <DollarSign className="w-5 h-5" />
+                </span>
+                <h3 className="text-xl font-bold font-serif text-[#241208]">
+                  Factura Lista
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setInvoiceVenta(null)}
-                className="p-1 rounded-lg bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer"
+                aria-label="Cerrar ventana"
+                className="p-1.5 rounded-lg text-[#6A523D] hover:bg-[#EFE6D8] cursor-pointer transition-colors"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="bg-lime-50 border-2 border-lime-200 rounded-2xl p-4 space-y-2 text-sm font-bold text-stone-800">
-              <p><span className="text-stone-500">Comprador:</span> {clientes.find((c) => c.id === invoiceVenta.clienteId)?.nombre || invoiceVenta.clienteNombre || 'Cliente'}</p>
-              <p><span className="text-stone-500">Factura:</span> {invoiceVenta.comprobanteNumero}</p>
-              <p><span className="text-stone-500">Fecha:</span> {invoiceVenta.fecha}</p>
-              <p><span className="text-stone-500">Kilos:</span> {invoiceVenta.kilosVendidos} Kg</p>
-              <p><span className="text-stone-500">Total:</span> {formatCOP(invoiceVenta.totalVenta)}</p>
+            <div className="bg-white border border-[#E6DAC8] rounded-xl p-4 space-y-2.5 text-sm">
+              <div className="flex justify-between gap-2">
+                <span className="text-[#7A614A] font-medium">Comprador</span>
+                <span className="font-bold text-[#241208] text-right">{clientes.find((c) => c.id === invoiceVenta.clienteId)?.nombre || invoiceVenta.clienteNombre || 'Cliente'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#7A614A] font-medium">Factura</span>
+                <span className="font-bold font-mono text-[#241208]">{invoiceVenta.comprobanteNumero}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#7A614A] font-medium">Fecha</span>
+                <span className="font-bold text-[#241208]">{invoiceVenta.fecha}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-[#7A614A] font-medium">Kilos</span>
+                <span className="font-bold text-[#241208]">{invoiceVenta.kilosVendidos} Kg</span>
+              </div>
+              <div className="flex justify-between gap-2 pt-2.5 mt-1 border-t border-[#EDE2D0]">
+                <span className="text-[#5E4735] font-bold">Total</span>
+                <span className="font-extrabold text-base text-[#163824]">{formatCOP(invoiceVenta.totalVenta)}</span>
+              </div>
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setInvoiceVenta(null)}
-                className="px-4 py-2 rounded-xl bg-stone-200 font-bold text-xs"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-[#DFD2BE] bg-white hover:bg-[#F5EFE4] text-[#4D3624] font-bold text-sm cursor-pointer transition-colors"
               >
                 Cerrar
               </button>
               <button
                 type="button"
                 onClick={() => openInvoiceWindow(invoiceVenta, clientes, fincas)}
-                className="px-5 py-2 rounded-xl bg-lime-700 text-white font-bold text-sm flex items-center gap-1"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#224A2C] hover:bg-[#295A36] text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
               >
                 <Printer className="w-4 h-4" />
                 Generar PDF
@@ -1425,57 +1527,80 @@ export const VentasCajaView: React.FC<VentasCajaViewProps> = ({
 
       {/* MODAL AGREGAR CLIENTE */}
       {showAddClienteModal && (
-        <div className="fixed inset-0 z-50 bg-stone-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border-4 border-stone-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <h3 className="text-xl font-black text-stone-900">Agregar Nuevo Comprador/Cliente</h3>
-            <form onSubmit={handleCreateCliente} className="space-y-3">
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fadeIn"
+          onClick={() => setShowAddClienteModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-[#FCF8F2] border border-[#E5D7C3] rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl animate-scaleUp"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[#EDE2D0] pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EFE2C6] text-[#6B5024] shrink-0">
+                  <Users className="w-5 h-5" />
+                </span>
+                <h3 className="text-lg sm:text-xl font-bold font-serif text-[#241208]">Agregar Comprador</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddClienteModal(false)}
+                aria-label="Cerrar ventana"
+                className="p-1.5 rounded-lg text-[#6A523D] hover:bg-[#EFE6D8] cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateCliente} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold text-stone-800">Nombre / Razón Social:</label>
+                <label className="block text-xs font-bold text-[#5E4735] mb-1">Nombre / Razón social</label>
                 <input
                   type="text"
                   required
                   placeholder="Ej: Cooperativa Cacaotera"
                   value={nombreClienteNew}
                   onChange={(e) => setNombreClienteNew(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-stone-300 font-bold text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFD2BE] bg-white font-semibold text-sm text-[#241208] outline-none focus:border-[#224A2C] focus:ring-2 focus:ring-[#224A2C]/15"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-800">Cédula / NIT:</label>
+                <label className="block text-xs font-bold text-[#5E4735] mb-1">Cédula / NIT</label>
                 <input
                   type="text"
                   placeholder="Ej: 900.123.456-1"
                   value={docClienteNew}
                   onChange={(e) => setDocClienteNew(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-stone-300 font-bold text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFD2BE] bg-white font-semibold text-sm text-[#241208] outline-none focus:border-[#224A2C] focus:ring-2 focus:ring-[#224A2C]/15"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-800">Teléfono:</label>
+                <label className="block text-xs font-bold text-[#5E4735] mb-1">Teléfono</label>
                 <input
                   type="text"
                   placeholder="Ej: 310 123 4567"
                   value={telClienteNew}
                   onChange={(e) => setTelClienteNew(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-stone-300 font-bold text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#DFD2BE] bg-white font-semibold text-sm text-[#241208] outline-none focus:border-[#224A2C] focus:ring-2 focus:ring-[#224A2C]/15"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-[#EDE2D0]">
                 <button
                   type="button"
                   onClick={() => setShowAddClienteModal(false)}
-                  className="px-4 py-2 rounded-xl bg-stone-200 font-bold text-xs"
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-[#DFD2BE] bg-white hover:bg-[#F5EFE4] text-[#4D3624] font-bold text-sm cursor-pointer transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-stone-900 text-white font-bold text-sm"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#224A2C] hover:bg-[#295A36] text-white font-bold text-sm shadow-2xs cursor-pointer transition-colors"
                 >
-                  Guardar Cliente
+                  Guardar comprador
                 </button>
               </div>
             </form>

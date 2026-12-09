@@ -133,43 +133,43 @@ export const CacaoMarketBanner: React.FC<CacaoMarketBannerProps> = ({
 
   const themeMap = {
     conviene_esperar: {
-      container: 'bg-emerald-50 border-emerald-600 text-emerald-950',
-      badge: 'bg-emerald-600 text-white',
-      iconBox: 'bg-emerald-600 text-white',
-      priceCard: 'bg-white border-emerald-200',
-      deltaColor: 'text-emerald-700',
+      container: 'bg-[#F2F6F1]/96 border-[#CBDCCB] text-[#1D3525]',
+      badge: 'bg-[#DDECE0] text-[#1F5E3B]',
+      iconBox: 'bg-[#2D8659] text-white',
+      priceCard: 'bg-white/95 border-[#D8E5D9]',
+      deltaColor: 'text-[#1F6B43]',
       Icon: TrendingUp
     },
     ventana_vender: {
-      container: 'bg-orange-50 border-orange-600 text-orange-950',
-      badge: 'bg-orange-600 text-white',
-      iconBox: 'bg-orange-600 text-white',
-      priceCard: 'bg-white border-orange-200',
-      deltaColor: 'text-orange-700',
+      container: 'bg-[#FBF3EC]/96 border-[#E7C9B1] text-[#3F2010]',
+      badge: 'bg-[#F5DFCE] text-[#A24317]',
+      iconBox: 'bg-[#C84E17] text-white',
+      priceCard: 'bg-white/95 border-[#EBD6C4]',
+      deltaColor: 'text-[#B24415]',
       Icon: AlertTriangle
     },
     mercado_estable: {
-      container: 'bg-amber-50 border-amber-500 text-amber-950',
-      badge: 'bg-amber-500 text-stone-950',
-      iconBox: 'bg-amber-500 text-stone-950',
-      priceCard: 'bg-white border-amber-200',
-      deltaColor: 'text-amber-800',
+      container: 'bg-[#FAF5EB]/96 border-[#E3D3B4] text-[#3B2610]',
+      badge: 'bg-[#EFE1C2] text-[#78531B]',
+      iconBox: 'bg-[#C99136] text-white',
+      priceCard: 'bg-white/95 border-[#E8DBC2]',
+      deltaColor: 'text-[#875D1E]',
       Icon: Minus
     },
     mercado_baja: {
-      container: 'bg-rose-50 border-rose-600 text-rose-950',
-      badge: 'bg-rose-600 text-white',
-      iconBox: 'bg-rose-600 text-white',
-      priceCard: 'bg-white border-rose-200',
-      deltaColor: 'text-rose-700',
+      container: 'bg-[#FBF2F1]/96 border-[#E8C9C6] text-[#451D1B]',
+      badge: 'bg-[#F4DDD9] text-[#9C3B36]',
+      iconBox: 'bg-[#B4534D] text-white',
+      priceCard: 'bg-white/95 border-[#ECD4D1]',
+      deltaColor: 'text-[#A63F3B]',
       Icon: TrendingDown
     },
     sin_datos: {
-      container: 'bg-stone-50 border-stone-400 text-stone-900',
-      badge: 'bg-stone-600 text-white',
-      iconBox: 'bg-stone-600 text-white',
-      priceCard: 'bg-white border-stone-200',
-      deltaColor: 'text-stone-700',
+      container: 'bg-[#F7F4EE]/96 border-[#DDD5C8] text-[#332920]',
+      badge: 'bg-[#E9E2D7] text-[#5C4E41]',
+      iconBox: 'bg-[#6F6052] text-white',
+      priceCard: 'bg-white/95 border-[#E4DDD2]',
+      deltaColor: 'text-[#66584B]',
       Icon: WifiOff
     }
   } as const;
@@ -213,32 +213,32 @@ export const CacaoMarketBanner: React.FC<CacaoMarketBannerProps> = ({
   return (
     <section
       aria-label="Pronóstico diario del precio del cacao"
-      className={`rounded-3xl border-2 p-4 sm:p-5 shadow-[0_8px_22px_-10px_rgba(28,13,2,0.35)] transition-colors ${theme.container}`}
+      className={`rounded-2xl border p-4 sm:p-5 shadow-[0_8px_22px_-10px_rgba(18,9,3,0.4)] transition-colors ${theme.container}`}
     >
       {/* Fila principal: señal clara a la izquierda, precio único a la derecha */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 min-w-0">
-          <div className={`p-3 rounded-2xl shadow-sm shrink-0 ${theme.iconBox}`}>
-            <StatusIcon className="w-7 h-7" />
+          <div className={`p-3 rounded-xl shadow-2xs shrink-0 ${theme.iconBox}`}>
+            <StatusIcon className="w-6 h-6" />
           </div>
 
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center px-3 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${theme.badge}`}
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${theme.badge}`}
               >
                 {forecast.etiquetaAccion}
               </span>
               {forecast.modoRespaldo && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-stone-800 text-amber-100">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#2E1A0E] text-[#F5E4C8]">
                   <WifiOff className="w-3 h-3" />
                   Guardado
                 </span>
               )}
             </div>
 
-            <h3 className="text-xl sm:text-2xl font-black leading-tight">{forecast.titulo}</h3>
-            <p className="text-sm font-semibold leading-snug opacity-90 max-w-2xl">
+            <h3 className="text-lg sm:text-[1.35rem] font-extrabold leading-tight">{forecast.titulo}</h3>
+            <p className="text-sm font-medium leading-snug opacity-85 max-w-2xl">
               {mensajePrincipal}
             </p>
           </div>
@@ -247,16 +247,16 @@ export const CacaoMarketBanner: React.FC<CacaoMarketBannerProps> = ({
         {/* Un solo bloque numérico limpio: precio por kilo hoy */}
         {forecast.precioReferenciaKgCop !== null && (
           <div
-            className={`rounded-2xl border-2 px-4 py-3 shrink-0 md:text-right shadow-sm ${theme.priceCard}`}
+            className={`rounded-xl border px-4 py-3 shrink-0 md:text-right shadow-2xs ${theme.priceCard}`}
           >
-            <p className="text-[11px] font-black uppercase tracking-wider opacity-65">
+            <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">
               Precio aprox. hoy (seco)
             </p>
-            <p className="text-2xl sm:text-3xl font-black mt-0.5">
+            <p className="text-2xl sm:text-[1.75rem] font-extrabold mt-0.5">
               ~{formatCOP(forecast.precioReferenciaKgCop)}
-              <span className="text-sm font-bold opacity-70"> / Kg</span>
+              <span className="text-sm font-semibold opacity-65"> / Kg</span>
             </p>
-            <p className={`text-xs font-black mt-0.5 ${theme.deltaColor}`}>
+            <p className={`text-xs font-bold mt-0.5 ${theme.deltaColor}`}>
               {deltaArrow} {formatSignedPct(forecast.variacionDiariaPct)} hoy
             </p>
           </div>
@@ -265,31 +265,36 @@ export const CacaoMarketBanner: React.FC<CacaoMarketBannerProps> = ({
 
       {/* Nota breve de calidad solo cuando conviene esperar o guardar */}
       {forecast.notaCalidad && (
-        <p className="mt-3 inline-flex items-start gap-1.5 text-xs font-semibold opacity-85">
+        <p className="mt-3 inline-flex items-start gap-1.5 text-xs font-medium opacity-80">
           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{forecast.notaCalidad}</span>
         </p>
       )}
 
       {/* Barra inferior compacta con controles y desplegable de detalles */}
-      <div className="mt-4 pt-3 border-t border-black/10 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-4 pt-3 border-t border-black/8 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {forecast.estado === 'ventana_vender' && kilosListos > 0 && (
             <button
               type="button"
               onClick={onOpenQuickSaleModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-black text-xs sm:text-sm shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#C84E17] hover:bg-[#B24212] text-white font-bold text-xs sm:text-sm shadow-2xs transition-colors cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4" />
               Registrar venta
             </button>
           )}
-          <VoiceHelpButton textToRead={voiceText} label="Escuchar" size="sm" />
+          <VoiceHelpButton
+            textToRead={voiceText}
+            label="Escuchar"
+            size="sm"
+            className="!rounded-lg !px-3 !py-1.5 !bg-[#FBF3E4] hover:!bg-[#F7E9CF] !border !border-[#E4D1B0] !text-[#5C3D18] !shadow-none"
+          />
           <button
             type="button"
             onClick={() => loadForecast(true)}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 hover:bg-white border border-black/15 text-xs font-bold transition-colors disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/90 hover:bg-white border border-black/12 text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             {loading ? 'Actualizando...' : 'Actualizar'}
@@ -299,7 +304,7 @@ export const CacaoMarketBanner: React.FC<CacaoMarketBannerProps> = ({
         <button
           type="button"
           onClick={() => setShowDetails((prev) => !prev)}
-          className="inline-flex items-center gap-1 text-xs font-bold opacity-80 hover:opacity-100 transition-opacity"
+          className="inline-flex items-center gap-1 text-xs font-semibold opacity-80 hover:opacity-100 transition-opacity cursor-pointer"
         >
           <span>{showDetails ? 'Ocultar datos técnicos' : 'Ver más datos'}</span>
           {showDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}

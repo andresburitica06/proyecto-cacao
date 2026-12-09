@@ -4,8 +4,8 @@
  * navegación entre módulos, asistente de voz y operaciones CRUD del sistema.
  */
 
-import { useState, useEffect, useMemo } from 'react';
-import { Accessibility, ChevronDown, Info, LogOut, Menu, Shield, User, X } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Accessibility, AlertCircle, CheckCircle2, ChevronDown, Info, LogOut, Menu, Shield, User, X } from 'lucide-react';
 import { ActiveTab, Navbar } from './components/Navbar';
 import { VoiceAssistantBar } from './components/VoiceAssistantBar';
 import { voiceAssistant } from './services/voiceAssistant';
@@ -94,8 +94,20 @@ export default function App() {
   const [calendarRefreshKey, setCalendarRefreshKey] = useState(0);
   const [tomorrowNoticeDismissed, setTomorrowNoticeDismissed] = useState(false);
   const [footerModal, setFooterModal] = useState<'ayuda' | 'seguridad' | 'accesibilidad' | null>(null);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [toastNotice, setToastNotice] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  const showToast = useCallback((message: string, type: 'error' | 'success' = 'error') => {
+    setToastNotice({ type, message });
+  }, []);
+
+  useEffect(() => {
+    if (!toastNotice) return;
+    const timer = window.setTimeout(() => setToastNotice(null), 5500);
+    return () => window.clearTimeout(timer);
+  }, [toastNotice]);
 
   // Estados principales del dominio cacaotero sincronizados con el backend
   const [fincas, setFincas] = useState<Finca[]>([]);
@@ -185,7 +197,7 @@ export default function App() {
       setCaja(cajaRows.map((row) => mapApiCaja(row)));
     }).catch((error) => {
       if (!cancelled && !(error instanceof Error && error.message.toLowerCase().includes('sesión inválida'))) {
-        window.alert(error instanceof Error ? error.message : 'No fue posible cargar los datos desde MySQL.');
+        showToast(error instanceof Error ? error.message : 'No fue posible cargar los datos desde MySQL.');
       }
     });
 
@@ -263,6 +275,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    setShowLogoutConfirm(false);
     setCurrentUser(null);
     setAuthToken('');
     setFincas([]);
@@ -274,6 +287,25 @@ export default function App() {
     setCaja([]);
     setActiveTab('auth');
   };
+
+  const handleRequestLogout = () => {
+    setUserMenuOpen(false);
+    setShowLogoutConfirm(true);
+  };
+
+  const handleConfirmLogout = () => {
+    voiceAssistant.speak('Cerrando sesión. Volviendo a la pantalla de ingreso.', true);
+    handleLogout();
+  };
+
+  useEffect(() => {
+    if (!showLogoutConfirm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowLogoutConfirm(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showLogoutConfirm]);
 
   const handleProfileUpdated = (profile: ApiUserProfile) => {
     if (!currentUser) return;
@@ -298,6 +330,14 @@ export default function App() {
     sessionStorage.setItem('cacao_user', JSON.stringify(updatedUser));
   };
 
+  const handleProfilePhotoRemoved = () => {
+    if (!currentUser) return;
+    const updatedUser: Usuario = { ...currentUser, fotoPerfil: undefined };
+    setCurrentUser(updatedUser);
+    localStorage.removeItem(profilePhotoStorageKey(currentUser.id));
+    sessionStorage.setItem('cacao_user', JSON.stringify(updatedUser));
+  };
+
   // Crea una nueva finca en la API y la agrega al inicio del estado local
   const handleAddFinca = async (newFincaData: Omit<Finca, 'id' | 'fechaRegistro'>) => {
     if (!authToken) return false;
@@ -306,7 +346,7 @@ export default function App() {
       setFincas(prev => [mapApiFinca(row, currentUserName), ...prev]);
       return true;
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible guardar la finca.');
+      showToast(error instanceof Error ? error.message : 'No fue posible guardar la finca.');
       return false;
     }
   };
@@ -318,7 +358,7 @@ export default function App() {
       const row = await createZona(authToken, newZonaData);
       setZonas(prev => [...prev, mapApiZona(row)]);
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible guardar el lote.');
+      showToast(error instanceof Error ? error.message : 'No fue posible guardar el lote.');
     }
   };
 
@@ -344,7 +384,7 @@ export default function App() {
       const invRows = await fetchInventario(authToken);
       setInventario(invRows.map(mapApiInventario));
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible guardar la cosecha.');
+      showToast(error instanceof Error ? error.message : 'No fue posible guardar la cosecha.');
     }
   };
 
@@ -355,20 +395,23 @@ export default function App() {
       const row = await updateFinca(authToken, id, toApiFinca(cambios));
       setFincas(prev => prev.map(finca => finca.id === id ? mapApiFinca(row, cambios.propietario || currentUserName) : finca));
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible actualizar la finca.');
+      showToast(error instanceof Error ? error.message : 'No fue posible actualizar la finca.');
     }
   };
 
   // Permite al administrador restablecer la contraseña de un productor
-  const handleResetUserPassword = async (userId: string, password: string) => {
-    if (!authToken) return;
+  const handleResetUserPassword = async (userId: string, password: string): Promise<boolean> => {
+    if (!authToken) return false;
 
     try {
       await resetUserPassword(authToken, userId, password);
       const rows = await fetchAdminClients(authToken);
       setAdminUsers(rows.map(mapAdminClientRow));
+      showToast('Contraseña actualizada correctamente.', 'success');
+      return true;
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible actualizar la contraseña.');
+      showToast(error instanceof Error ? error.message : 'No fue posible actualizar la contraseña.');
+      return false;
     }
   };
 
@@ -422,7 +465,7 @@ export default function App() {
         }, ...prev]);
       }
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible registrar la venta.');
+      showToast(error instanceof Error ? error.message : 'No fue posible registrar la venta.');
     }
   };
 
@@ -443,7 +486,7 @@ export default function App() {
       });
       setCaja(prev => [mapApiCaja(row, movData.registradoPor), ...prev]);
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible guardar el movimiento.');
+      showToast(error instanceof Error ? error.message : 'No fue posible guardar el movimiento.');
     }
   };
 
@@ -460,7 +503,7 @@ export default function App() {
       });
       setClientes(prev => [...prev, mapApiCliente(row)]);
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'No fue posible guardar el cliente.');
+      showToast(error instanceof Error ? error.message : 'No fue posible guardar el cliente.');
     }
   };
 
@@ -540,6 +583,27 @@ export default function App() {
     }
   };
 
+  const activeModuleLabels: Record<ActiveTab, string> = {
+    auth: 'Acceso',
+    dashboard: 'Inicio',
+    perfil: 'Mi perfil',
+    fincas: 'Fincas y lotes',
+    recoleccion: 'Cosecha y calendario',
+    inventario: 'Historial cacaotero',
+    ventas_caja: 'Ventas y caja diaria',
+    clientes: 'Productores',
+    configuracion: 'Base de datos'
+  };
+
+  const todayFormatted = useMemo(() => {
+    const raw = new Intl.DateTimeFormat('es-CO', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long'
+    }).format(new Date());
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  }, []);
+
   // Renderizado Aislado e Independiente para Autenticación (Login / Registro)
   if (activeTab === 'auth' || !currentUser) {
     return (
@@ -569,8 +633,9 @@ export default function App() {
           totalKilosInventario={totalKilosInventario}
           cajaSaldoDia={cajaSaldoDia}
           currentUser={currentUser}
+          fincasCount={fincas.length}
           isAdmin={isAdmin}
-          onLogout={handleLogout}
+          onLogout={handleRequestLogout}
           calendarAlertCount={calendarAlerts.length}
           onOpenHarvest={() => setHarvestView('registro')}
           mobileOpen={mobileMenuOpen}
@@ -586,129 +651,146 @@ export default function App() {
                 alt={MODULE_BACKGROUNDS[activeTab]?.alt || ''}
                 decoding="async"
                 fetchPriority="high"
-                className={`w-full h-full object-cover ${MODULE_BACKGROUNDS[activeTab]?.position || 'object-center'} contrast-[1.06] saturate-[0.82] brightness-[0.86]`}
+                className={`w-full h-full object-cover ${MODULE_BACKGROUNDS[activeTab]?.position || 'object-center'} scale-[1.03] blur-[2px] contrast-[1.02] saturate-[0.76] brightness-[0.72]`}
               />
-              {/* Velo cálido cacao sin blur: mantiene la fotografía nítida y apacigua el fondo detrás de las tarjetas */}
+              {/* Velo espresso cálido y uniforme: reduce el ruido visual del fondo para que las tarjetas respiren */}
               <div
                 className="absolute inset-0"
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(24, 12, 5, 0.46) 0%, rgba(28, 15, 7, 0.36) 45%, rgba(20, 10, 4, 0.56) 100%)'
+                    'linear-gradient(180deg, rgba(22, 12, 5, 0.56) 0%, rgba(24, 13, 6, 0.48) 50%, rgba(18, 9, 4, 0.64) 100%)'
                 }}
               />
               <div
                 className="absolute inset-0"
                 style={{
                   background:
-                    'radial-gradient(ellipse 76% 70% at 50% 48%, rgba(24, 13, 5, 0.34) 0%, rgba(18, 9, 3, 0.12) 68%, rgba(15, 8, 3, 0.44) 100%)'
+                    'radial-gradient(ellipse 80% 74% at 50% 48%, rgba(22, 12, 5, 0.28) 0%, rgba(16, 8, 3, 0.24) 70%, rgba(14, 7, 2, 0.52) 100%)'
                 }}
               />
             </div>
           </div>
 
-          {/* Cabecera flotante superior: menú móvil (izquierda) + controles de voz y usuario (derecha) */}
-          <header className="relative z-30 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-3.5 pb-1 flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Abrir menú de módulos"
-              className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#2B160A]/95 hover:bg-[#3A1E0E] text-[#FAF2E6] border border-[#C99546]/55 text-xs sm:text-sm font-bold shadow-[0_6px_18px_-6px_rgba(28,13,2,0.55)] cursor-pointer"
-            >
-              <Menu className="w-4 h-4 text-[#F2BE5C]" />
-              <span>Menú</span>
-            </button>
-
-            <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5 ml-auto">
-              <VoiceAssistantBar
-                variant="floating-pills"
-                currentScreenTitle={screenTitles[activeTab].title}
-                screenTextToRead={screenTitles[activeTab].speech}
-              />
-
-              {/* Píldora oscura de usuario con desplegable a Perfil y Cerrar sesión */}
-              <div className="relative">
+          {/* Cabecera superior equilibrada: barra oscura refinada con contexto/fecha a la izquierda + voz unificada y usuario a la derecha */}
+          <header className="relative z-30 w-full bg-[#221208]/95 backdrop-blur-md border-b border-[#C99546]/20 shadow-[0_4px_20px_-8px_rgba(12,5,1,0.7)]">
+            <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setUserMenuOpen((open) => !open)}
-                  aria-expanded={userMenuOpen}
-                  aria-haspopup="menu"
-                  title="Ver perfil u opciones de cuenta"
-                  className="inline-flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full bg-[#2B160A]/92 hover:bg-[#3B1F0F] text-[#FAF2E6] border border-[#C99546]/55 text-xs sm:text-sm font-bold shadow-[0_6px_18px_-6px_rgba(28,13,2,0.55)] transition-colors cursor-pointer"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Abrir menú de módulos"
+                  className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2F1A0E] hover:bg-[#3B2212] text-[#FAF2E6] border border-[#C99546]/30 text-xs sm:text-sm font-semibold shadow-sm cursor-pointer shrink-0"
                 >
-                  {currentUser.fotoPerfil ? (
-                    <img
-                      src={currentUser.fotoPerfil}
-                      alt=""
-                      className="w-7 h-7 rounded-full border border-[#F2BE5C]/80 object-cover shrink-0"
-                    />
-                  ) : (
-                    <span className="w-7 h-7 rounded-full bg-[#FFF3DC] text-[#2B160A] flex items-center justify-center shrink-0">
-                      <User className="w-4 h-4" />
-                    </span>
-                  )}
-                  <span className="max-w-[140px] sm:max-w-[190px] truncate">
-                    Usuario: {currentUser.nombreCompleto}
-                  </span>
-                  <ChevronDown className={`w-4 h-4 text-[#EAB964] transition-transform shrink-0 ${userMenuOpen ? 'rotate-180' : ''}`} />
+                  <Menu className="w-4 h-4 text-[#EAB964]" />
+                  <span>Menú</span>
                 </button>
 
-                {userMenuOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-30"
-                      onClick={() => setUserMenuOpen(false)}
-                      aria-hidden="true"
-                    />
-                    <div
-                      role="menu"
-                      className="absolute right-0 mt-2 w-60 rounded-2xl bg-[#2B160A] border border-[#C99546]/50 text-[#FAF2E6] shadow-2xl py-2 z-40 animate-fadeIn"
-                    >
-                      <div className="px-4 py-2 border-b border-[#C99546]/25">
-                        <p className="text-sm font-extrabold text-[#FFF3DC] truncate">
-                          {currentUser.nombreCompleto}
-                        </p>
-                        {currentUser.nombreFincaVereda && (
-                          <p className="text-xs text-[#E4CFAF] truncate mt-0.5">
-                            {currentUser.nombreFincaVereda}
+                {/* Etiqueta compacta del módulo actual en móvil */}
+                <span className="sm:hidden text-xs font-bold text-[#FFF4E0] truncate max-w-[120px]">
+                  {activeModuleLabels[activeTab]}
+                </span>
+
+                {/* Píldora de contexto actual + fecha */}
+                <div className="hidden sm:inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#2E1A0E]/90 border border-[#C99546]/25 text-[#F6EBDC]">
+                  <span className="w-2 h-2 rounded-full bg-[#E59B3E] shrink-0" />
+                  <span className="text-xs sm:text-[13px] font-bold text-[#FFF4E0] whitespace-nowrap">
+                    {activeModuleLabels[activeTab]}
+                  </span>
+                  <span className="h-3.5 w-px bg-[#C99546]/30 shrink-0" aria-hidden="true" />
+                  <span className="text-xs font-medium text-[#DCC6A8] whitespace-nowrap">
+                    {todayFormatted}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 ml-auto max-w-full">
+                <VoiceAssistantBar
+                  variant="floating-pills"
+                  currentScreenTitle={screenTitles[activeTab].title}
+                  screenTextToRead={screenTitles[activeTab].speech}
+                />
+
+                {/* Píldora limpia de usuario con desplegable a Perfil y Cerrar sesión */}
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setUserMenuOpen((open) => !open)}
+                    aria-expanded={userMenuOpen}
+                    aria-haspopup="menu"
+                    title="Ver perfil u opciones de cuenta"
+                    className="inline-flex items-center gap-1.5 sm:gap-2 pl-1.5 pr-2.5 sm:pr-3 py-1 rounded-full bg-[#2E1A0E]/95 hover:bg-[#3B2213] text-[#FAF2E6] border border-[#C99546]/25 text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer"
+                  >
+                    {currentUser.fotoPerfil ? (
+                      <img
+                        src={currentUser.fotoPerfil}
+                        alt=""
+                        className="w-6 h-6 sm:w-7 sm:h-7 rounded-full border border-[#EAB964]/60 object-cover shrink-0"
+                      />
+                    ) : (
+                      <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#F5E6CE] text-[#2B160A] flex items-center justify-center shrink-0">
+                        <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      </span>
+                    )}
+                    <span className="hidden xs:inline sm:inline max-w-[95px] sm:max-w-[180px] truncate">
+                      {currentUser.nombreCompleto}
+                    </span>
+                    <ChevronDown className={`w-3.5 h-3.5 text-[#D8B27A] transition-transform shrink-0 ${userMenuOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {userMenuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-30"
+                        onClick={() => setUserMenuOpen(false)}
+                        aria-hidden="true"
+                      />
+                      <div
+                        role="menu"
+                        className="absolute right-0 mt-2 w-60 rounded-2xl bg-[#2B160A] border border-[#C99546]/50 text-[#FAF2E6] shadow-2xl py-2 z-40 animate-fadeIn"
+                      >
+                        <div className="px-4 py-2 border-b border-[#C99546]/25">
+                          <p className="text-sm font-extrabold text-[#FFF3DC] truncate">
+                            {currentUser.nombreCompleto}
                           </p>
-                        )}
+                          {currentUser.nombreFincaVereda && (
+                            <p className="text-xs text-[#E4CFAF] truncate mt-0.5">
+                              {currentUser.nombreFincaVereda}
+                            </p>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            setActiveTab('perfil');
+                          }}
+                          className="w-full px-4 py-2.5 text-left text-sm font-semibold hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
+                        >
+                          <User className="w-4 h-4 text-[#F2BE5C]" />
+                          <span>Mi perfil</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={handleRequestLogout}
+                          className="w-full px-4 py-2.5 text-left text-sm font-semibold text-rose-200 hover:bg-rose-950/60 flex items-center gap-2.5 cursor-pointer"
+                        >
+                          <LogOut className="w-4 h-4 text-rose-300" />
+                          <span>Cerrar sesión</span>
+                        </button>
                       </div>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          setActiveTab('perfil');
-                        }}
-                        className="w-full px-4 py-2.5 text-left text-sm font-semibold hover:bg-white/10 flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <User className="w-4 h-4 text-[#F2BE5C]" />
-                        <span>Mi perfil</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          voiceAssistant.speak('Cerrando sesión. Volviendo a la pantalla de ingreso.', true);
-                          handleLogout();
-                        }}
-                        className="w-full px-4 py-2.5 text-left text-sm font-semibold text-rose-200 hover:bg-rose-950/60 flex items-center gap-2.5 cursor-pointer"
-                      >
-                        <LogOut className="w-4 h-4 text-rose-300" />
-                        <span>Cerrar sesión</span>
-                      </button>
-                    </div>
-                  </>
-                )}
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           </header>
 
-          {/* 3. Área Principal de Contenido del Módulo (sin modificar las pantallas internas) */}
-          <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3 pb-6">
+          {/* 3. Área Principal de Contenido del Módulo */}
+          <main className="relative z-10 flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-8 pt-4 pb-20 sm:pb-12">
 
         {calendarAlertsError && (
           <div className="mb-4 rounded-xl border border-rose-300/80 bg-rose-50/95 px-4 py-3 text-sm font-medium text-rose-800 shadow-lg backdrop-blur-sm" role="alert">
@@ -754,22 +836,24 @@ export default function App() {
           <ProfileView
             token={authToken}
             userId={currentUser.id}
+            fincas={fincas}
             onBack={() => setActiveTab('dashboard')}
             onUserUpdated={handleProfileUpdated}
             photoUrl={currentUser.fotoPerfil}
             onPhotoUpdated={handleProfilePhotoUpdated}
+            onPhotoRemoved={handleProfilePhotoRemoved}
           />
         )}
 
         {activeTab === 'recoleccion' && (
-          <div className="mb-5 flex flex-wrap gap-2 rounded-2xl border border-[#E6DDD0] bg-[#FAF6F0]/95 p-2 shadow-sm" role="tablist" aria-label="Secciones de cosecha">
+          <div className="mb-4 flex flex-wrap gap-2 rounded-2xl border border-[#E5D7C3] bg-[#FBF7F0]/96 p-2 shadow-[0_6px_18px_-8px_rgba(18,9,3,0.35)]" role="tablist" aria-label="Secciones de cosecha">
             <button
               type="button"
               role="tab"
               aria-selected={harvestView === 'registro'}
               onClick={() => setHarvestView('registro')}
-              className={`rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
-                harvestView === 'registro' ? 'bg-[#005F3C] text-white shadow-sm' : 'text-stone-700 hover:bg-stone-100'
+              className={`rounded-xl px-4 py-2 text-sm font-bold transition-colors cursor-pointer ${
+                harvestView === 'registro' ? 'bg-[#224A2C] text-white shadow-2xs' : 'text-[#5C4430] hover:bg-[#F0E6D6]'
               }`}
             >
               Registrar cosecha
@@ -779,13 +863,13 @@ export default function App() {
               role="tab"
               aria-selected={harvestView === 'calendario'}
               onClick={() => setHarvestView('calendario')}
-              className={`rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
-                harvestView === 'calendario' ? 'bg-[#005F3C] text-white shadow-sm' : 'text-stone-700 hover:bg-stone-100'
+              className={`rounded-xl px-4 py-2 text-sm font-bold transition-colors cursor-pointer ${
+                harvestView === 'calendario' ? 'bg-[#224A2C] text-white shadow-2xs' : 'text-[#5C4430] hover:bg-[#F0E6D6]'
               }`}
             >
               Calendario Cultivo
               {calendarAlerts.length > 0 && (
-                <span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-black text-white">
+                <span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-[#B4534D] px-1.5 py-0.5 text-[11px] font-bold text-white">
                   {calendarAlerts.length > 99 ? '99+' : calendarAlerts.length}
                 </span>
               )}
@@ -893,7 +977,7 @@ export default function App() {
       </div>
 
       {/* 4. Pie de página inferior de ancho completo acorde al diseño de referencia */}
-      <footer className="relative z-20 bg-[#241208] text-[#EFE2CF] border-t border-[#C99546]/45 py-3 px-4 sm:px-6 lg:pr-24 mt-auto shadow-[0_-4px_18px_rgba(18,8,2,0.35)]">
+      <footer className="relative z-20 bg-[#241208] text-[#EFE2CF] border-t border-[#C99546]/35 pt-3 pb-16 sm:py-3 px-4 sm:px-6 lg:pr-36 mt-auto shadow-[0_-4px_18px_rgba(18,8,2,0.35)]">
         <div className="w-full flex flex-col md:flex-row items-center justify-between gap-3 text-xs sm:text-[13px]">
           <div className="flex items-center gap-3 text-center md:text-left">
             <svg
@@ -994,9 +1078,95 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setFooterModal(null)}
-                className="px-4 py-2 rounded-xl bg-[#005F3C] hover:bg-[#007A4D] text-white text-xs font-bold cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-xl bg-[#224A2C] hover:bg-[#295A36] text-white text-xs font-bold cursor-pointer transition-colors"
               >
                 Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toastNotice && (
+        <div
+          role={toastNotice.type === 'error' ? 'alert' : 'status'}
+          aria-live="polite"
+          className="fixed top-4 right-4 left-4 sm:left-auto z-[85] sm:max-w-md animate-scaleUp pointer-events-auto"
+        >
+          <div
+            className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 shadow-[0_14px_34px_-10px_rgba(18,9,3,0.55)] backdrop-blur-md ${
+              toastNotice.type === 'error'
+                ? 'bg-[#FDF2F1]/98 border-[#E4A9A3] text-[#7A231D]'
+                : 'bg-[#EEF6F0]/98 border-[#B5D4BE] text-[#184429]'
+            }`}
+          >
+            {toastNotice.type === 'error' ? (
+              <AlertCircle className="w-5 h-5 text-[#9E4540] shrink-0 mt-0.5" />
+            ) : (
+              <CheckCircle2 className="w-5 h-5 text-[#224A2C] shrink-0 mt-0.5" />
+            )}
+            <p className="text-xs sm:text-sm font-bold leading-snug flex-1">
+              {toastNotice.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => setToastNotice(null)}
+              aria-label="Cerrar notificación"
+              className="rounded-lg p-1 opacity-70 hover:opacity-100 hover:bg-black/5 cursor-pointer shrink-0 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showLogoutConfirm && (
+        <div
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fadeIn"
+          onClick={() => setShowLogoutConfirm(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="logout-confirm-title"
+            className="w-full max-w-sm rounded-2xl border border-[#E5D7C3] bg-[#FCF8F2] p-6 text-[#241208] shadow-2xl animate-scaleUp"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5DFDD] text-[#9E4540]">
+                  <LogOut className="w-5 h-5" />
+                </span>
+                <h3 id="logout-confirm-title" className="font-serif text-lg sm:text-xl font-bold text-[#241208] leading-snug">
+                  ¿Seguro que quieres cerrar sesión?
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLogoutConfirm(false)}
+                aria-label="Cancelar cierre de sesión"
+                className="rounded-lg p-1.5 text-[#6A523D] hover:bg-[#EFE6D8] cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="mt-3 text-sm text-[#634B37] leading-relaxed">
+              Saldrás de tu cuenta actual y tendrás que volver a ingresar con tu cédula y contraseña.
+            </p>
+            <div className="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowLogoutConfirm(false)}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-[#DFD2BE] bg-white hover:bg-[#F5EFE4] text-[#4D3624] text-sm font-bold cursor-pointer transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmLogout}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#9E4540] hover:bg-[#B2504A] text-white text-sm font-bold cursor-pointer transition-colors shadow-2xs"
+              >
+                Sí, cerrar sesión
               </button>
             </div>
           </div>

@@ -103,6 +103,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
   screenTextToRead = 'Ingresa con tu cédula y contraseña, regístrate o recupera tu clave.',
 }) => {
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
+  const [focusedCedulaField, setFocusedCedulaField] = useState<'login' | 'register' | 'recover' | null>(null);
   const [footerModal, setFooterModal] = useState<'ayuda' | 'seguridad' | 'accesibilidad' | null>(null);
 
   // --- Login ---
@@ -119,7 +120,9 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [regCorreo, setRegCorreo] = useState('');
   const [regNombreFinca, setRegNombreFinca] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
+  const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
   const [regError, setRegError] = useState('');
   const [regLoading, setRegLoading] = useState(false);
 
@@ -129,6 +132,9 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [recCorreo, setRecCorreo] = useState('');
   const [recCodigo, setRecCodigo] = useState('');
   const [recNewPassword, setRecNewPassword] = useState('');
+  const [recConfirmPassword, setRecConfirmPassword] = useState('');
+  const [showRecNewPassword, setShowRecNewPassword] = useState(false);
+  const [showRecConfirmPassword, setShowRecConfirmPassword] = useState(false);
   const [recMessage, setRecMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [recLoading, setRecLoading] = useState(false);
 
@@ -178,6 +184,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regCorreo.trim())) return setRegError('Ingresa un correo electrónico válido.');
     if (!regNombreFinca.trim()) return setRegError('Ingresa el nombre de tu finca.');
     if (!evaluatePasswordStrength(regPassword).isAcceptable) return setRegError(WEAK_PASSWORD_MESSAGE);
+    if (!regConfirmPassword) return setRegError('Confirma tu contraseña.');
+    if (regPassword !== regConfirmPassword) return setRegError('Las contraseñas no coinciden. Verifica que ambas sean iguales.');
 
     setRegLoading(true);
     try {
@@ -244,6 +252,14 @@ export const AuthView: React.FC<AuthViewProps> = ({
       setRecMessage({ type: 'err', text: WEAK_PASSWORD_MESSAGE });
       return;
     }
+    if (!recConfirmPassword.trim()) {
+      setRecMessage({ type: 'err', text: 'Confirma tu nueva contraseña.' });
+      return;
+    }
+    if (recNewPassword.trim() !== recConfirmPassword.trim()) {
+      setRecMessage({ type: 'err', text: 'Las contraseñas no coinciden. Verifica que ambas sean iguales.' });
+      return;
+    }
 
     setRecLoading(true);
     try {
@@ -252,6 +268,9 @@ export const AuthView: React.FC<AuthViewProps> = ({
       voiceAssistant.speak('Contraseña actualizada correctamente.', false);
       setRecCodigo('');
       setRecNewPassword('');
+      setRecConfirmPassword('');
+      setShowRecNewPassword(false);
+      setShowRecConfirmPassword(false);
       setRecStep('request');
     } catch (err: unknown) {
       setRecMessage({ type: 'err', text: err instanceof Error ? err.message : 'El código es inválido o ya venció.' });
@@ -286,8 +305,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
   return (
     <div className="flex-1 flex flex-col min-h-screen animate-fadeIn">
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-0">
-        {/* Columna Izquierda: Fotografía de plantación de cacao + bloques oscuros translúcidos */}
-        <section className="relative min-h-[430px] lg:min-h-full overflow-hidden bg-gradient-to-br from-[#122616] via-[#26180F] to-[#1A0E06] flex flex-col justify-between p-6 sm:p-9 xl:p-11">
+        {/* Columna Izquierda (en móvil debajo del formulario para acceso inmediato): Fotografía de plantación + bloques oscuros */}
+        <section className="order-2 lg:order-1 relative min-h-[340px] lg:min-h-full overflow-hidden bg-gradient-to-br from-[#122616] via-[#26180F] to-[#1A0E06] flex flex-col justify-between p-5 sm:p-9 xl:p-11">
           <img
             src={cacaoHeroImg}
             alt="Mazorcas de cacao maduras en plantación tropical"
@@ -372,15 +391,19 @@ export const AuthView: React.FC<AuthViewProps> = ({
           </div>
         </section>
 
-        {/* Columna Derecha: Fondo crema cálido con hojas botánicas + barra de voz centrada + formulario */}
-        <section className="relative bg-[#FBF7F0] flex flex-col justify-between px-5 py-6 sm:px-10 sm:py-7 overflow-hidden">
-          <BotanicalBranchCorner className="pointer-events-none select-none absolute -top-10 -left-10 w-52 h-52 text-[#DECDB5]/70" />
-          <BotanicalBranchCorner className="pointer-events-none select-none absolute -top-10 -right-10 w-52 h-52 text-[#DECDB5]/70 -scale-x-100" />
-          <BotanicalBranchCorner className="pointer-events-none select-none absolute -bottom-10 -left-10 w-52 h-52 text-[#DECDB5]/70 -scale-y-100" />
-          <BotanicalBranchCorner className="pointer-events-none select-none absolute -bottom-10 -right-10 w-52 h-52 text-[#DECDB5]/70 rotate-180" />
+        {/* Columna Derecha (primero en móvil): Fondo crema cálido con hojas botánicas + barra de voz + formulario */}
+        <section className="order-1 lg:order-2 relative bg-[#FBF7F0] flex flex-col justify-between px-4 py-5 sm:px-10 sm:py-7 overflow-hidden">
+          <BotanicalBranchCorner className="pointer-events-none select-none absolute -top-10 -left-10 w-40 h-40 sm:w-52 sm:h-52 text-[#DECDB5]/70" />
+          <BotanicalBranchCorner className="pointer-events-none select-none absolute -top-10 -right-10 w-40 h-40 sm:w-52 sm:h-52 text-[#DECDB5]/70 -scale-x-100" />
+          <BotanicalBranchCorner className="pointer-events-none select-none absolute -bottom-10 -left-10 w-40 h-40 sm:w-52 sm:h-52 text-[#DECDB5]/70 -scale-y-100" />
+          <BotanicalBranchCorner className="pointer-events-none select-none absolute -bottom-10 -right-10 w-40 h-40 sm:w-52 sm:h-52 text-[#DECDB5]/70 rotate-180" />
 
-          {/* Barra superior centrada del asistente de voz */}
-          <div className="relative z-20 flex justify-center">
+          {/* Barra superior compacta de marca (solo visible en móvil/tablet antes del formulario) + voz */}
+          <div className="relative z-20 flex flex-col items-center gap-3">
+            <div className="lg:hidden inline-flex items-center gap-2 rounded-full bg-[#241208] text-[#F0C987] px-4 py-1.5 text-xs font-serif font-bold shadow-sm">
+              <CacaoPodOutlineIcon className="w-4 h-4 text-[#F0C987] shrink-0" />
+              <span>Sistema de Gestión de Cacao – ADSO</span>
+            </div>
             <VoiceAssistantBar
               variant="inline-light"
               currentScreenTitle={screenTitle}
@@ -389,10 +412,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
           </div>
 
           {/* Contenedor central de autenticación */}
-          <div className="relative z-10 flex-1 flex items-center justify-center py-6">
+          <div className="relative z-10 flex-1 flex items-center justify-center py-4 sm:py-6">
             <div className="w-full max-w-[420px]">
-              <div className="text-center mb-5">
-                <h2 className="font-serif text-3xl sm:text-[2.45rem] font-bold text-[#23140A] leading-tight tracking-tight">
+              <div className="text-center mb-4 sm:mb-5">
+                <h2 className="font-serif text-2xl sm:text-[2.45rem] font-bold text-[#23140A] leading-tight tracking-tight">
                   {authMode === 'login'
                     ? 'Ingresar al sistema'
                     : authMode === 'register'
@@ -476,11 +499,24 @@ export const AuthView: React.FC<AuthViewProps> = ({
                           type="text"
                           value={loginCedula}
                           onChange={(e) => setLoginCedula(e.target.value)}
+                          onFocus={() => setFocusedCedulaField('login')}
+                          onBlur={() => setFocusedCedulaField((prev) => (prev === 'login' ? null : prev))}
+                          aria-describedby={focusedCedulaField === 'login' ? 'login-cedula-hint' : undefined}
                           placeholder="Ej: 1098765432"
                           className={`${loginInputClass} pl-10 pr-4`}
                           disabled={loginLoading}
                         />
                       </div>
+                      {focusedCedulaField === 'login' && (
+                        <div
+                          id="login-cedula-hint"
+                          role="status"
+                          className="mt-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-[#6B3E12] text-xs font-semibold flex items-center gap-2 animate-fadeIn"
+                        >
+                          <Info className="w-3.5 h-3.5 text-[#C46334] shrink-0" />
+                          <span>Ingresa tu cédula sin puntos ni espacios.</span>
+                        </div>
+                      )}
                     </div>
 
                     <div>
@@ -573,11 +609,24 @@ export const AuthView: React.FC<AuthViewProps> = ({
                           type="text"
                           value={regCedula}
                           onChange={(e) => setRegCedula(e.target.value)}
+                          onFocus={() => setFocusedCedulaField('register')}
+                          onBlur={() => setFocusedCedulaField((prev) => (prev === 'register' ? null : prev))}
+                          aria-describedby={focusedCedulaField === 'register' ? 'reg-cedula-hint' : undefined}
                           placeholder="Ej: 91234567"
                           className={`${registerInputClass} px-3.5`}
                           disabled={regLoading}
                         />
                       </div>
+                      {focusedCedulaField === 'register' && (
+                        <div
+                          id="reg-cedula-hint"
+                          role="status"
+                          className="sm:col-span-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-[#6B3E12] text-xs font-semibold flex items-center gap-2 animate-fadeIn"
+                        >
+                          <Info className="w-3.5 h-3.5 text-[#C46334] shrink-0" />
+                          <span>Ingresa tu cédula sin puntos ni espacios.</span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -649,6 +698,42 @@ export const AuthView: React.FC<AuthViewProps> = ({
                           {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="reg-confirm-password" className="block text-xs font-bold text-[#24150B] mb-1">
+                        Confirmar contraseña
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="reg-confirm-password"
+                          type={showRegConfirmPassword ? 'text' : 'password'}
+                          value={regConfirmPassword}
+                          onChange={(e) => setRegConfirmPassword(e.target.value)}
+                          placeholder="Vuelve a escribir tu contraseña"
+                          className={`${registerInputClass} pl-3.5 pr-11`}
+                          disabled={regLoading}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowRegConfirmPassword((prev) => !prev)}
+                          aria-label={showRegConfirmPassword ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'}
+                          className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#6B5A4C] hover:text-[#23140A] cursor-pointer"
+                        >
+                          {showRegConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                      {regConfirmPassword.length > 0 && (
+                        <p
+                          className={`mt-1.5 text-xs font-semibold ${
+                            regPassword === regConfirmPassword ? 'text-[#005F3C]' : 'text-rose-700'
+                          }`}
+                        >
+                          {regPassword === regConfirmPassword
+                            ? 'Las contraseñas coinciden.'
+                            : 'Las contraseñas no coinciden.'}
+                        </p>
+                      )}
                       <PasswordStrengthMeter password={regPassword} />
                     </div>
 
@@ -691,17 +776,31 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     )}
 
                     <div>
-                      <label className="block text-xs font-bold text-[#24150B] mb-1">
+                      <label htmlFor="rec-cedula" className="block text-xs font-bold text-[#24150B] mb-1">
                         Cédula registrada
                       </label>
                       <input
+                        id="rec-cedula"
                         type="text"
                         value={recCedula}
                         onChange={(e) => setRecCedula(e.target.value)}
+                        onFocus={() => setFocusedCedulaField('recover')}
+                        onBlur={() => setFocusedCedulaField((prev) => (prev === 'recover' ? null : prev))}
+                        aria-describedby={focusedCedulaField === 'recover' && recStep === 'request' ? 'rec-cedula-hint' : undefined}
                         placeholder="Ej: 1098765432"
                         className={`${loginInputClass} px-3.5`}
                         disabled={recLoading || recStep === 'confirm'}
                       />
+                      {focusedCedulaField === 'recover' && recStep === 'request' && (
+                        <div
+                          id="rec-cedula-hint"
+                          role="status"
+                          className="mt-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-[#6B3E12] text-xs font-semibold flex items-center gap-2 animate-fadeIn"
+                        >
+                          <Info className="w-3.5 h-3.5 text-[#C46334] shrink-0" />
+                          <span>Ingresa tu cédula sin puntos ni espacios.</span>
+                        </div>
+                      )}
                     </div>
 
                     <div>
@@ -737,17 +836,66 @@ export const AuthView: React.FC<AuthViewProps> = ({
                         </div>
 
                         <div>
-                          <label className="block text-xs font-bold text-[#24150B] mb-1">
+                          <label htmlFor="rec-new-password" className="block text-xs font-bold text-[#24150B] mb-1">
                             Nueva contraseña
                           </label>
-                          <input
-                            type="password"
-                            value={recNewPassword}
-                            onChange={(e) => setRecNewPassword(e.target.value)}
-                            placeholder="Mínimo 8 caracteres y 1 mayúscula"
-                            className={`${loginInputClass} px-3.5`}
-                            disabled={recLoading}
-                          />
+                          <div className="relative">
+                            <input
+                              id="rec-new-password"
+                              type={showRecNewPassword ? 'text' : 'password'}
+                              value={recNewPassword}
+                              onChange={(e) => setRecNewPassword(e.target.value)}
+                              placeholder="Mínimo 8 caracteres y 1 mayúscula"
+                              className={`${loginInputClass} pl-3.5 pr-11`}
+                              disabled={recLoading}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowRecNewPassword((prev) => !prev)}
+                              aria-label={showRecNewPassword ? 'Ocultar nueva contraseña' : 'Mostrar nueva contraseña'}
+                              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#6B5A4C] hover:text-[#23140A] cursor-pointer"
+                            >
+                              {showRecNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label htmlFor="rec-confirm-password" className="block text-xs font-bold text-[#24150B] mb-1">
+                            Confirmar nueva contraseña
+                          </label>
+                          <div className="relative">
+                            <input
+                              id="rec-confirm-password"
+                              type={showRecConfirmPassword ? 'text' : 'password'}
+                              value={recConfirmPassword}
+                              onChange={(e) => setRecConfirmPassword(e.target.value)}
+                              placeholder="Vuelve a escribir tu nueva contraseña"
+                              className={`${loginInputClass} pl-3.5 pr-11`}
+                              disabled={recLoading}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowRecConfirmPassword((prev) => !prev)}
+                              aria-label={showRecConfirmPassword ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'}
+                              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#6B5A4C] hover:text-[#23140A] cursor-pointer"
+                            >
+                              {showRecConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </button>
+                          </div>
+                          {recConfirmPassword.length > 0 && (
+                            <p
+                              className={`mt-1.5 text-xs font-semibold ${
+                                recNewPassword.trim() === recConfirmPassword.trim()
+                                  ? 'text-[#005F3C]'
+                                  : 'text-rose-700'
+                              }`}
+                            >
+                              {recNewPassword.trim() === recConfirmPassword.trim()
+                                ? 'Las contraseñas coinciden.'
+                                : 'Las contraseñas no coinciden.'}
+                            </p>
+                          )}
                           <PasswordStrengthMeter password={recNewPassword} />
                         </div>
                       </>
@@ -760,6 +908,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
                           if (recStep === 'confirm') {
                             setRecStep('request');
                             setRecCodigo('');
+                            setRecNewPassword('');
+                            setRecConfirmPassword('');
+                            setShowRecNewPassword(false);
+                            setShowRecConfirmPassword(false);
                             setRecMessage(null);
                           } else {
                             setAuthMode('login');
