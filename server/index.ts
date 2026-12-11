@@ -7,7 +7,6 @@ import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
-import type { RowDataPacket } from 'mysql2/promise';
 import { pool } from './config';
 import { ensureMarketHistoryTable } from './cacaoMarket';
 import { ensureCultivationCalendarSchema } from './calendarSchema';
@@ -43,48 +42,50 @@ app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
 // -----------------------------------------------------------------------------
 
 const ensureWorkspaceStateTable = async () => {
-  await pool.execute(`
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS estado_aplicacion (
       clave VARCHAR(64) PRIMARY KEY,
-      payload JSON NOT NULL,
-      actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB
+      payload JSONB NOT NULL,
+      actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
   `);
 };
 
 const cleanupLegacyWorkspaceState = async () => {
-  await pool.execute('DELETE FROM estado_aplicacion WHERE clave = ?', ['workspace_state']);
+  await pool.query('DELETE FROM estado_aplicacion WHERE clave = $1', ['workspace_state']);
 };
 
 const ensureRecoleccionMalEstadoColumn = async () => {
-  const [columns] = await pool.query<RowDataPacket[]>(
-    `SELECT 1 FROM information_schema.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'recolecciones'
-       AND COLUMN_NAME = 'kilos_mal_estado' LIMIT 1`
+  const result = await pool.query(
+    `SELECT 1 FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'recolecciones'
+       AND column_name = 'kilos_mal_estado' LIMIT 1`
   );
-  if (columns.length === 0) {
-    await pool.execute(
-      'ALTER TABLE recolecciones ADD COLUMN kilos_mal_estado DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER kilos_seco_obtenidos'
+  if (result.rows.length === 0) {
+    await pool.query(
+      'ALTER TABLE recolecciones ADD COLUMN kilos_mal_estado NUMERIC(12,2) NOT NULL DEFAULT 0.00'
     );
   }
 };
 
 const ensureBuyerOwnershipColumn = async () => {
-  const [columns] = await pool.query<RowDataPacket[]>(
-    `SELECT 1 FROM information_schema.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clientes_compradores'
-       AND COLUMN_NAME = 'id_usuario_registra' LIMIT 1`
+  const result = await pool.query(
+    `SELECT 1 FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'clientes_compradores'
+       AND column_name = 'id_usuario_registra' LIMIT 1`
   );
-  if (columns.length === 0) {
-    await pool.execute(
-      'ALTER TABLE clientes_compradores ADD COLUMN id_usuario_registra BIGINT UNSIGNED NULL AFTER municipio'
+  if (result.rows.length === 0) {
+    await pool.query(
+      'ALTER TABLE clientes_compradores ADD COLUMN id_usuario_registra BIGINT NULL'
     );
   }
 };
 
 const ensureDefaultAdmin = async () => {
-  const [rows] = await pool.query<RowDataPacket[]>('SELECT id_usuario FROM usuarios WHERE rol = \'admin\' LIMIT 1');
-  if (rows.length > 0) return;
+  const result = await pool.query<{ id_usuario: number }>(
+    "SELECT id_usuario FROM usuarios WHERE rol = 'admin' LIMIT 1"
+  );
+  if (result.rows.length > 0) return;
 
   const adminCedula = (process.env.ADMIN_CEDULA || 'admin').trim();
   const initialPassword = (process.env.ADMIN_INITIAL_PASSWORD || '').trim();
@@ -94,20 +95,22 @@ const ensureDefaultAdmin = async () => {
   }
 
   const passwordHash = await bcrypt.hash(initialPassword, 12);
-  await pool.execute(
-    'INSERT INTO usuarios (cedula,nombre_completo,telefono,password_hash,rol) VALUES (?,?,?,?,\'admin\')',
+  await pool.query(
+    "INSERT INTO usuarios (cedula, nombre_completo, telefono, password_hash, rol) VALUES ($1, $2, $3, $4, 'admin')",
     [adminCedula, 'Administrador ADSO', null, passwordHash]
   );
   console.info(`[seguridad] Cuenta admin '${adminCedula}' creada. Elimina ADMIN_INITIAL_PASSWORD de .env tras el primer arranque.`);
 };
 
 const ensureFincaPropietario = async () => {
-  await pool.execute(`
+  await pool.query(`
     UPDATE fincas f
-    INNER JOIN usuario_finca uf ON uf.id_finca = f.id_finca AND uf.rol_en_finca = 'propietario'
+    SET propietario = u.nombre_completo
+    FROM usuario_finca uf
     INNER JOIN usuarios u ON u.id_usuario = uf.id_usuario
-    SET f.propietario = u.nombre_completo
-    WHERE f.propietario IS NULL OR TRIM(f.propietario) = ''
+    WHERE uf.id_finca = f.id_finca
+      AND uf.rol_en_finca = 'propietario'
+      AND (f.propietario IS NULL OR BTRIM(f.propietario) = '')
   `);
 };
 
@@ -130,3 +133,4 @@ startServer().catch((error) => {
   console.error(error);
   process.exit(1);
 });
+

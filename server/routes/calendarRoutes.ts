@@ -1,8 +1,6 @@
 /**
  * Rutas del calendario de seguimiento del cultivo y sus alertas.
  */
-import type mysql from 'mysql2/promise';
-import type { RowDataPacket } from 'mysql2/promise';
 import { pool } from '../config';
 import { auth, canAccessFinca, createAsyncRouter } from '../middleware/auth';
 import type { AuthRequest } from '../middleware/auth';
@@ -13,6 +11,14 @@ const calendarLaborTypes = new Set([
   'siembra', 'abonado', 'fumigacion', 'poda', 'control_maleza', 'cosecha_estimada', 'otro'
 ]);
 
+type CalendarRow = {
+  id_evento?: number;
+  id_finca?: number;
+  id_zona?: number | null;
+  estado?: string;
+  [key: string]: unknown;
+};
+
 const isValidSqlDate = (value: unknown): value is string => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -20,33 +26,33 @@ const isValidSqlDate = (value: unknown): value is string => {
 };
 
 const getCalendarEvent = async (eventId: number) => {
-  const [rows] = await pool.execute<RowDataPacket[]>(
+  const result = await pool.query<CalendarRow>(
     `SELECT c.*, z.nombre_zona
      FROM calendario_cultivo c
      LEFT JOIN zonas_cultivo z ON z.id_zona=c.id_zona
-     WHERE c.id_evento=? LIMIT 1`,
+     WHERE c.id_evento=$1 LIMIT 1`,
     [eventId]
   );
-  return rows[0] || null;
+  return result.rows[0] || null;
 };
 
 /** GET /api/calendario/alertas (debe declararse antes de /:idFinca) */
 router.get('/api/calendario/alertas', auth, async (req: AuthRequest, res) => {
-  const [rows] = req.user!.rol === 'admin'
-    ? await pool.query<RowDataPacket[]>(
+  const result = req.user!.rol === 'admin'
+    ? await pool.query<CalendarRow>(
         `SELECT * FROM vw_calendario_alertas
          WHERE dias_restantes <= notificar_dias_antes
          ORDER BY proxima_fecha, titulo`
       )
-    : await pool.execute<RowDataPacket[]>(
+    : await pool.query<CalendarRow>(
         `SELECT a.*
          FROM vw_calendario_alertas a
          INNER JOIN usuario_finca uf ON uf.id_finca = a.id_finca
-         WHERE uf.id_usuario = ? AND a.dias_restantes <= a.notificar_dias_antes
+         WHERE uf.id_usuario = $1 AND a.dias_restantes <= a.notificar_dias_antes
          ORDER BY a.proxima_fecha, a.titulo`,
         [req.user!.id]
       );
-  res.json(rows);
+  res.json(result.rows);
 });
 
 /** GET /api/calendario/:idFinca */
@@ -55,15 +61,15 @@ router.get('/api/calendario/:idFinca', auth, async (req: AuthRequest, res) => {
   if (!Number.isInteger(fincaId) || fincaId <= 0) return res.status(400).json({ message: 'Finca inválida.' });
   if (!(await canAccessFinca(req, fincaId))) return res.status(404).json({ message: 'Finca no encontrada.' });
 
-  const [rows] = await pool.execute<RowDataPacket[]>(
+  const result = await pool.query<CalendarRow>(
     `SELECT c.*, z.nombre_zona
      FROM calendario_cultivo c
      LEFT JOIN zonas_cultivo z ON z.id_zona=c.id_zona
-     WHERE c.id_finca=?
+     WHERE c.id_finca=$1
      ORDER BY c.proxima_fecha, c.titulo`,
     [fincaId]
   );
-  res.json(rows);
+  res.json(result.rows);
 });
 
 /** GET /api/calendario/alertas/:idFinca */
@@ -72,13 +78,13 @@ router.get('/api/calendario/alertas/:idFinca', auth, async (req: AuthRequest, re
   if (!Number.isInteger(fincaId) || fincaId <= 0) return res.status(400).json({ message: 'Finca inválida.' });
   if (!(await canAccessFinca(req, fincaId))) return res.status(404).json({ message: 'Finca no encontrada.' });
 
-  const [rows] = await pool.execute<RowDataPacket[]>(
+  const result = await pool.query<CalendarRow>(
     `SELECT * FROM vw_calendario_alertas
-     WHERE id_finca=? AND dias_restantes <= notificar_dias_antes
+     WHERE id_finca=$1 AND dias_restantes <= notificar_dias_antes
      ORDER BY proxima_fecha, titulo`,
     [fincaId]
   );
-  res.json(rows);
+  res.json(result.rows);
 });
 
 /** POST /api/calendario */
@@ -124,20 +130,21 @@ router.post('/api/calendario', auth, async (req: AuthRequest, res) => {
     return res.status(400).json({ message: 'Los días de aviso deben ser un número entre 0 y 255.' });
   }
   if (zonaId !== null) {
-    const [zones] = await pool.execute<RowDataPacket[]>(
-      'SELECT id_zona FROM zonas_cultivo WHERE id_zona=? AND id_finca=? AND activa=1 LIMIT 1',
+    const zones = await pool.query(
+      'SELECT id_zona FROM zonas_cultivo WHERE id_zona=$1 AND id_finca=$2 AND activa=TRUE LIMIT 1',
       [zonaId, fincaId]
     );
-    if (zones.length === 0) return res.status(400).json({ message: 'La zona seleccionada no pertenece a la finca.' });
+    if (zones.rowCount === 0) return res.status(400).json({ message: 'La zona seleccionada no pertenece a la finca.' });
   }
 
-  const [result] = await pool.execute<mysql.ResultSetHeader>(
+  const inserted = await pool.query<{ id_evento: number }>(
     `INSERT INTO calendario_cultivo
        (id_finca,id_zona,id_usuario_registra,titulo,tipo_labor,fecha_siembra,fecha_inicio,frecuencia_dias,proxima_fecha,notificar_dias_antes,estado,notas)
-     VALUES (?,?,?,?,?,?,?,?,?,?,'pendiente',?)`,
-    [fincaId, zonaId, req.user!.id, title, laborType, plantingDate, startDate, frequency, startDate, notifyDays, notes]
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$7,$9,'pendiente',$10)
+     RETURNING id_evento`,
+    [fincaId, zonaId, req.user!.id, title, laborType, plantingDate, startDate, frequency, notifyDays, notes]
   );
-  const event = await getCalendarEvent(result.insertId);
+  const event = await getCalendarEvent(Number(inserted.rows[0].id_evento));
   return res.status(201).json(event);
 });
 
@@ -145,31 +152,31 @@ router.post('/api/calendario', auth, async (req: AuthRequest, res) => {
 router.patch('/api/calendario/:idEvento/completar', auth, async (req: AuthRequest, res) => {
   const eventId = Number(req.params.idEvento);
   if (!Number.isInteger(eventId) || eventId <= 0) return res.status(400).json({ message: 'Labor inválida.' });
-  const [events] = await pool.execute<RowDataPacket[]>(
-    'SELECT id_finca,estado FROM calendario_cultivo WHERE id_evento=? LIMIT 1',
+  const events = await pool.query<CalendarRow>(
+    'SELECT id_finca,estado FROM calendario_cultivo WHERE id_evento=$1 LIMIT 1',
     [eventId]
   );
-  const event = events[0];
+  const event = events.rows[0];
   if (!event || !(await canAccessFinca(req, Number(event.id_finca)))) {
     return res.status(404).json({ message: 'Labor no encontrada.' });
   }
   if (event.estado !== 'pendiente') return res.status(409).json({ message: 'Esta labor ya no está pendiente.' });
 
-  const [result] = await pool.execute<mysql.ResultSetHeader>(
+  const result = await pool.query(
     `UPDATE calendario_cultivo
      SET proxima_fecha=CASE
            WHEN frecuencia_dias IS NOT NULL AND frecuencia_dias > 0
-             THEN DATE_ADD(proxima_fecha, INTERVAL frecuencia_dias DAY)
+             THEN proxima_fecha + frecuencia_dias * INTERVAL '1 day'
            ELSE proxima_fecha
          END,
          estado=CASE
            WHEN frecuencia_dias IS NOT NULL AND frecuencia_dias > 0 THEN 'pendiente'
            ELSE 'completado'
          END
-     WHERE id_evento=? AND estado='pendiente'`,
+     WHERE id_evento=$1 AND estado='pendiente'`,
     [eventId]
   );
-  if (result.affectedRows === 0) return res.status(409).json({ message: 'La labor ya fue actualizada.' });
+  if (result.rowCount === 0) return res.status(409).json({ message: 'La labor ya fue actualizada.' });
   return res.json(await getCalendarEvent(eventId));
 });
 
@@ -177,15 +184,15 @@ router.patch('/api/calendario/:idEvento/completar', auth, async (req: AuthReques
 router.delete('/api/calendario/:idEvento', auth, async (req: AuthRequest, res) => {
   const eventId = Number(req.params.idEvento);
   if (!Number.isInteger(eventId) || eventId <= 0) return res.status(400).json({ message: 'Labor inválida.' });
-  const [events] = await pool.execute<RowDataPacket[]>(
-    'SELECT id_finca FROM calendario_cultivo WHERE id_evento=? LIMIT 1',
+  const events = await pool.query<CalendarRow>(
+    'SELECT id_finca FROM calendario_cultivo WHERE id_evento=$1 LIMIT 1',
     [eventId]
   );
-  const event = events[0];
+  const event = events.rows[0];
   if (!event || !(await canAccessFinca(req, Number(event.id_finca)))) {
     return res.status(404).json({ message: 'Labor no encontrada.' });
   }
-  await pool.execute('DELETE FROM calendario_cultivo WHERE id_evento=?', [eventId]);
+  await pool.query('DELETE FROM calendario_cultivo WHERE id_evento=$1', [eventId]);
   return res.status(204).send();
 });
 

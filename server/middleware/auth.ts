@@ -4,7 +4,6 @@
 import express from 'express';
 import type { NextFunction, Request, Response, Router } from 'express';
 import jwt from 'jsonwebtoken';
-import type { RowDataPacket } from 'mysql2/promise';
 import { jwtSecret, pool } from '../config';
 
 /** Extensión de Request de Express que incluye la identidad del usuario autenticado. */
@@ -34,11 +33,11 @@ export const admin = (req: AuthRequest, res: Response, next: NextFunction) =>
 /** Comprueba si el usuario autenticado tiene acceso a una finca determinada. */
 export const canAccessFinca = async (req: AuthRequest, fincaId: number) => {
   if (req.user?.rol === 'admin') return true;
-  const [rows] = await pool.execute<RowDataPacket[]>(
-    'SELECT 1 FROM usuario_finca WHERE id_usuario=? AND id_finca=? LIMIT 1',
+  const result = await pool.query(
+    'SELECT 1 FROM usuario_finca WHERE id_usuario=$1 AND id_finca=$2 LIMIT 1',
     [req.user!.id, fincaId]
   );
-  return rows.length > 0;
+  return result.rowCount !== null && result.rowCount > 0;
 };
 
 const wrapAsync = <T>(handler: T): T =>

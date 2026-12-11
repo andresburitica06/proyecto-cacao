@@ -4,8 +4,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import mysql from 'mysql2/promise';
-import type { RowDataPacket } from 'mysql2/promise';
+import { Pool, type PoolClient } from 'pg';
 
 const envPath = path.resolve(process.cwd(), '.env');
 if (fs.existsSync(envPath)) {
@@ -33,30 +32,53 @@ if (jwtSecret.length < 32 || weakJwtSecrets.has(jwtSecret.toLowerCase())) {
   throw new Error('JWT_SECRET es débil o de ejemplo. Define una clave aleatoria de al menos 32 caracteres en .env.');
 }
 
-export const pool = mysql.createPool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT || 3306),
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  waitForConnections: true,
-  connectionLimit: 10
-});
+const dbHost = process.env.DB_HOST!.trim();
+const dbPort = Number(process.env.DB_PORT || 5432);
+const dbName = process.env.DB_NAME!.trim();
+const dbUser = process.env.DB_USER!.trim();
+const dbPassword = process.env.DB_PASSWORD ?? '';
+const isLocalHost = dbHost === 'localhost' || dbHost === '127.0.0.1';
+
+export const pool = process.env.DATABASE_URL?.trim()
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL.trim(),
+      max: 10,
+      ssl: isLocalHost ? false : { rejectUnauthorized: false }
+    })
+  : new Pool({
+      host: dbHost,
+      port: dbPort,
+      database: dbName,
+      user: dbUser,
+      password: dbPassword,
+      max: 10,
+      ssl: isLocalHost ? false : { rejectUnauthorized: false }
+    });
+
+type PgQueryable = Pick<Pool, 'query'> | Pick<PoolClient, 'query'>;
 
 /** Obtiene o crea la caja diaria de una finca para la fecha dada y devuelve su `id_caja`. */
 export const ensureDailyCaja = async (
-  executor: Pick<mysql.Pool, 'execute'>,
+  executor: PgQueryable,
   fincaId: number,
   fecha: string
 ): Promise<number> => {
-  await executor.execute(
-    `INSERT INTO cajas_diarias (id_finca,fecha,saldo_inicial) VALUES (?,?,0)
-     ON DUPLICATE KEY UPDATE saldo_inicial=saldo_inicial`,
+  const upsertResult = await executor.query<{ id_caja: number }>(
+    `INSERT INTO cajas_diarias (id_finca, fecha, saldo_inicial)
+     VALUES ($1, $2, 0)
+     ON CONFLICT (id_finca, fecha)
+     DO UPDATE SET saldo_inicial = EXCLUDED.saldo_inicial
+     RETURNING id_caja`,
     [fincaId, fecha]
   );
-  const [cajaRows] = await executor.execute<RowDataPacket[]>(
-    'SELECT id_caja FROM cajas_diarias WHERE id_finca=? AND fecha=? LIMIT 1',
+
+  if (upsertResult.rows[0]?.id_caja !== undefined) {
+    return Number(upsertResult.rows[0].id_caja);
+  }
+
+  const cajaRows = await executor.query<{ id_caja: number }>(
+    'SELECT id_caja FROM cajas_diarias WHERE id_finca = $1 AND fecha = $2 LIMIT 1',
     [fincaId, fecha]
   );
-  return Number(cajaRows[0].id_caja);
+  return Number(cajaRows.rows[0].id_caja);
 };
