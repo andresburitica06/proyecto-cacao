@@ -14,8 +14,7 @@
  * Persiste el histórico en MySQL (`mercado_cacao_historico`) para operar con caché y
  * seguir funcionando como respaldo si se interrumpe la conexión externa.
  */
-import type mysql from 'mysql2/promise';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { Pool } from 'pg';
 
 export type MarketSignalState =
   | 'conviene_esperar'
@@ -62,8 +61,8 @@ const NOISE_THRESHOLD_PCT = 1.5;
 let lastSyncAttemptAt = 0;
 
 /** Crea la tabla histórica de mercado si aún no existe. */
-export async function ensureMarketHistoryTable(pool: mysql.Pool): Promise<void> {
-  await pool.execute(`
+export async function ensureMarketHistoryTable(pool: Pool): Promise<void> {
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS mercado_cacao_historico (
       fecha DATE PRIMARY KEY,
       precio_bolsa_usd_ton DECIMAL(12,2) NOT NULL,
@@ -71,8 +70,8 @@ export async function ensureMarketHistoryTable(pool: mysql.Pool): Promise<void> 
       factor_local DECIMAL(6,4) NOT NULL DEFAULT 0.8500,
       precio_referencia_kg_cop DECIMAL(12,2) NOT NULL,
       fuente VARCHAR(80) NOT NULL,
-      actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB
+      actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
   `);
 }
 
@@ -205,16 +204,16 @@ function findTrmForDate(trmHistory: TrmRecord[], fecha: string): number {
 }
 
 /** Lee el factor local configurable (por defecto 0.85) desde `estado_aplicacion`. */
-async function getConfiguredLocalFactor(pool: mysql.Pool): Promise<number> {
+async function getConfiguredLocalFactor(pool: Pool): Promise<number> {
   try {
-    const [rows] = await pool.query<RowDataPacket[]>(
-      'SELECT payload FROM estado_aplicacion WHERE clave = ? LIMIT 1',
+    const result = await pool.query<{ payload: unknown }>(
+      'SELECT payload FROM estado_aplicacion WHERE clave = $1 LIMIT 1',
       ['mercado_cacao_config']
     );
-    if (rows.length > 0) {
-      const raw = rows[0].payload;
+    if (result.rows.length > 0) {
+      const raw = result.rows[0].payload;
       const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      const factor = Number(parsed?.factorLocal);
+      const factor = Number((parsed as { factorLocal?: unknown })?.factorLocal);
       if (Number.isFinite(factor) && factor >= 0.5 && factor <= 1.15) {
         return factor;
       }
@@ -226,7 +225,7 @@ async function getConfiguredLocalFactor(pool: mysql.Pool): Promise<number> {
 }
 
 /** Sincroniza datos externos y los guarda en `mercado_cacao_historico`. */
-async function syncMarketHistoryFromExternal(pool: mysql.Pool, factorLocal: number): Promise<boolean> {
+async function syncMarketHistoryFromExternal(pool: Pool, factorLocal: number): Promise<boolean> {
   lastSyncAttemptAt = Date.now();
   try {
     const [trmHistory, nyHistory] = await Promise.all([
@@ -236,23 +235,35 @@ async function syncMarketHistoryFromExternal(pool: mysql.Pool, factorLocal: numb
 
     const placeholders: string[] = [];
     const params: Array<string | number> = [];
+    let paramIndex = 1;
     for (const point of nyHistory) {
       const trm = findTrmForDate(trmHistory, point.fecha);
       const precioRefKg = Math.round(((point.precioUsdTon * trm) / 1000) * factorLocal * 100) / 100;
-      placeholders.push('(?, ?, ?, ?, ?, ?)');
-      params.push(point.fecha, point.precioUsdTon, trm, factorLocal, precioRefKg, 'Bolsa NY (CC=F) + TRM Colombia');
+      placeholders.push(
+        `($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2}, $${paramIndex + 3}, $${paramIndex + 4}, $${paramIndex + 5})`
+      );
+      params.push(
+        point.fecha,
+        point.precioUsdTon,
+        trm,
+        factorLocal,
+        precioRefKg,
+        'Bolsa NY (CC=F) + TRM Colombia'
+      );
+      paramIndex += 6;
     }
     if (placeholders.length > 0) {
-      await pool.execute(
+      await pool.query(
         `INSERT INTO mercado_cacao_historico
           (fecha, precio_bolsa_usd_ton, trm_cop, factor_local, precio_referencia_kg_cop, fuente)
          VALUES ${placeholders.join(', ')}
-         ON DUPLICATE KEY UPDATE
-          precio_bolsa_usd_ton = VALUES(precio_bolsa_usd_ton),
-          trm_cop = VALUES(trm_cop),
-          factor_local = VALUES(factor_local),
-          precio_referencia_kg_cop = VALUES(precio_referencia_kg_cop),
-          fuente = VALUES(fuente)`,
+         ON CONFLICT (fecha) DO UPDATE SET
+          precio_bolsa_usd_ton = EXCLUDED.precio_bolsa_usd_ton,
+          trm_cop = EXCLUDED.trm_cop,
+          factor_local = EXCLUDED.factor_local,
+          precio_referencia_kg_cop = EXCLUDED.precio_referencia_kg_cop,
+          fuente = EXCLUDED.fuente,
+          actualizado_en = CURRENT_TIMESTAMP`,
         params
       );
     }
@@ -263,7 +274,7 @@ async function syncMarketHistoryFromExternal(pool: mysql.Pool, factorLocal: numb
   }
 }
 
-interface MarketHistoryRow extends RowDataPacket {
+interface MarketHistoryRow {
   fecha: Date | string;
   precio_bolsa_usd_ton: number | string;
   trm_cop: number | string;
@@ -461,16 +472,16 @@ export function evaluateMarketSignal(
 
 /** Obtiene el pronóstico diario, actualizando desde APIs externas si el caché venció o `force=true`. */
 export async function getCacaoMarketForecast(
-  pool: mysql.Pool,
+  pool: Pool,
   options?: { force?: boolean }
 ): Promise<CacaoMarketForecast> {
   const factorLocal = await getConfiguredLocalFactor(pool);
 
   // Revisar qué tan fresco está el dato más reciente en BD
-  const [latestMeta] = await pool.query<MarketHistoryRow[]>(
+  const latestMeta = await pool.query<{ actualizado_en: Date | string }>(
     'SELECT actualizado_en FROM mercado_cacao_historico ORDER BY actualizado_en DESC LIMIT 1'
   );
-  const latestUpdatedAt = latestMeta.length > 0 ? new Date(latestMeta[0].actualizado_en).getTime() : 0;
+  const latestUpdatedAt = latestMeta.rows.length > 0 ? new Date(latestMeta.rows[0].actualizado_en).getTime() : 0;
   const cacheExpired = !latestUpdatedAt || Date.now() - latestUpdatedAt > CACHE_TTL_MS;
   const retryCooldownPassed = Date.now() - lastSyncAttemptAt > 60_000;
 
@@ -480,13 +491,14 @@ export async function getCacaoMarketForecast(
     modoRespaldo = !synced;
   }
 
-  const [rows] = await pool.query<MarketHistoryRow[]>(
+  const result = await pool.query<MarketHistoryRow>(
     `SELECT fecha, precio_bolsa_usd_ton, trm_cop, factor_local, precio_referencia_kg_cop, fuente, actualizado_en
      FROM mercado_cacao_historico
      ORDER BY fecha DESC
      LIMIT 20`
   );
 
+  const rows = result.rows;
   const ordered = rows
     .map((row) => ({
       fecha: formatDateOnly(row.fecha),
@@ -504,3 +516,4 @@ export async function getCacaoMarketForecast(
     modoRespaldo
   });
 }
+

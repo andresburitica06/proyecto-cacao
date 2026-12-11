@@ -2,8 +2,7 @@
  * Rutas de salud, autenticación, recuperación OTP, perfil de usuario y administración de productores.
  */
 import bcrypt from 'bcryptjs';
-import type mysql from 'mysql2/promise';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { PoolClient } from 'pg';
 import { jwtSecret, pool } from '../config';
 import { admin, auth, createAsyncRouter, sign } from '../middleware/auth';
 import type { AuthRequest } from '../middleware/auth';
@@ -12,17 +11,21 @@ import { confirmRecoveryCode, requestRecoveryCode } from '../passwordRecovery';
 
 const router = createAsyncRouter();
 
-type PublicUserProfile = RowDataPacket & {
+type PublicUserProfile = {
   id_usuario: number;
   cedula: string;
   nombre_completo: string;
   telefono: string | null;
   correo: string | null;
   rol: string;
-  activo: number | boolean;
+  activo: boolean;
 };
 
 const userProfileColumns = 'id_usuario,cedula,nombre_completo,telefono,correo,rol,activo';
+const getDatabaseErrorCode = (error: unknown) =>
+  typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code?: unknown }).code)
+    : '';
 
 const canManageUserProfile = (req: AuthRequest, userId: number) =>
   req.user?.rol === 'admin' || req.user?.id === userId;
@@ -48,65 +51,65 @@ router.post('/api/auth/register', async (req, res) => {
   if (cleanEmail.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     return res.status(400).json({ message: 'Ingresa un correo electrónico válido.' });
   }
-  const connection = await pool.getConnection();
+  const client: PoolClient = await pool.connect();
   try {
-    await connection.beginTransaction();
+    await client.query('BEGIN');
     const hash = await bcrypt.hash(password, 12);
-    const [userResult] = await connection.execute<mysql.ResultSetHeader>(
-      'INSERT INTO usuarios (cedula,nombre_completo,telefono,correo,password_hash,rol) VALUES (?,?,?,?,?,\'productor\')',
+    const userResult = await client.query<{ id_usuario: number }>(
+      "INSERT INTO usuarios (cedula,nombre_completo,telefono,correo,password_hash,rol) VALUES ($1,$2,$3,$4,$5,'productor') RETURNING id_usuario",
       [cedula.trim(), nombreCompleto.trim(), telefono?.trim() || null, cleanEmail, hash]
     );
-    const [farmResult] = await connection.execute<mysql.ResultSetHeader>(
-      'INSERT INTO fincas (nombre,propietario,municipio,hectareas_total,hectareas_cacao) VALUES (?,?,?,0,0)',
+    const userId = Number(userResult.rows[0].id_usuario);
+    const farmResult = await client.query<{ id_finca: number }>(
+      'INSERT INTO fincas (nombre,propietario,municipio,hectareas_total,hectareas_cacao) VALUES ($1,$2,$3,0,0) RETURNING id_finca',
       [nombreFinca.trim(), nombreCompleto.trim(), municipio.trim()]
     );
-    await connection.execute(
-      'INSERT INTO usuario_finca (id_usuario,id_finca,rol_en_finca) VALUES (?,?,\'propietario\')',
-      [userResult.insertId, farmResult.insertId]
+    const farmId = Number(farmResult.rows[0].id_finca);
+    await client.query(
+      "INSERT INTO usuario_finca (id_usuario,id_finca,rol_en_finca) VALUES ($1,$2,'propietario')",
+      [userId, farmId]
     );
-    await connection.commit();
+    await client.query('COMMIT');
     res.status(201).json({
-      token: sign(userResult.insertId, 'productor'),
+      token: sign(userId, 'productor'),
       user: {
-        id: userResult.insertId,
+        id: userId,
         rol: 'productor',
         nombreCompleto,
-        fincaId: farmResult.insertId,
+        fincaId: farmId,
         fincaNombre: nombreFinca.trim()
       }
     });
   } catch (error: unknown) {
-    await connection.rollback();
-    const code = typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code)
-      : '';
-    res.status(code === 'ER_DUP_ENTRY' ? 409 : 500).json({
-      message: code === 'ER_DUP_ENTRY' ? 'La cédula o el correo ya están registrados.' : 'No fue posible crear la cuenta.'
+    await client.query('ROLLBACK');
+    const code = getDatabaseErrorCode(error);
+    res.status(code === '23505' ? 409 : 500).json({
+      message: code === '23505' ? 'La cédula o el correo ya están registrados.' : 'No fue posible crear la cuenta.'
     });
   } finally {
-    connection.release();
+    client.release();
   }
 });
 
 /** POST /api/auth/login */
 router.post('/api/auth/login', async (req, res) => {
   const { cedula, password } = req.body;
-  const [rows] = await pool.execute<(RowDataPacket & {
+  const result = await pool.query<{
     id_usuario: number;
     password_hash: string;
     rol: string;
     nombre_completo: string;
     id_finca: number | null;
     finca_nombre: string | null;
-  })[]>(
+  }>(
     `SELECT u.id_usuario,u.password_hash,u.rol,u.nombre_completo,uf.id_finca,f.nombre AS finca_nombre
      FROM usuarios u
      LEFT JOIN usuario_finca uf ON uf.id_usuario=u.id_usuario
      LEFT JOIN fincas f ON f.id_finca=uf.id_finca
-     WHERE u.cedula=? AND u.activo=1 LIMIT 1`,
+     WHERE u.cedula=$1 AND u.activo=TRUE LIMIT 1`,
     [cedula]
   );
-  const user = rows[0];
+  const user = result.rows[0];
   if (!user || !(await bcrypt.compare(password || '', user.password_hash))) {
     return res.status(401).json({ message: 'Cédula o contraseña incorrecta.' });
   }
@@ -143,13 +146,13 @@ router.get('/api/usuarios/:id', auth, async (req: AuthRequest, res) => {
   if (!canManageUserProfile(req, userId)) return res.status(403).json({ message: 'No tienes permiso para consultar este perfil.' });
 
   try {
-    const [rows] = await pool.execute<PublicUserProfile[]>(
-      `SELECT ${userProfileColumns} FROM usuarios WHERE id_usuario=? LIMIT 1`,
+    const result = await pool.query<PublicUserProfile>(
+      `SELECT ${userProfileColumns} FROM usuarios WHERE id_usuario=$1 LIMIT 1`,
       [userId]
     );
-    const user = rows[0];
+    const user = result.rows[0];
     if (!user) return res.status(404).json({ message: 'Usuario no encontrado.' });
-    return res.json({ ...user, activo: Boolean(user.activo) });
+    return res.json(user);
   } catch (error: unknown) {
     console.error('Error al consultar el perfil del usuario:', error);
     return res.status(500).json({ message: 'No fue posible cargar el perfil del usuario.' });
@@ -187,30 +190,21 @@ router.put('/api/usuarios/:id', auth, async (req: AuthRequest, res) => {
   }
 
   try {
-    const [result] = await pool.execute<mysql.ResultSetHeader>(
-      'UPDATE usuarios SET cedula=?,nombre_completo=?,telefono=?,correo=? WHERE id_usuario=?',
+    const result = await pool.query(
+      'UPDATE usuarios SET cedula=$1,nombre_completo=$2,telefono=$3,correo=$4 WHERE id_usuario=$5',
       [cleanCedula, cleanName, cleanPhone || null, cleanEmail || null, userId]
     );
-    if (result.affectedRows === 0) {
-      const [existing] = await pool.execute<RowDataPacket[]>(
-        'SELECT id_usuario FROM usuarios WHERE id_usuario=? LIMIT 1',
-        [userId]
-      );
-      if (existing.length === 0) return res.status(404).json({ message: 'Usuario no encontrado.' });
-    }
-
-    const [rows] = await pool.execute<PublicUserProfile[]>(
-      `SELECT ${userProfileColumns} FROM usuarios WHERE id_usuario=? LIMIT 1`,
+    if (result.rowCount === 0) return res.status(404).json({ message: 'Usuario no encontrado.' });
+    const updatedUser = await pool.query<PublicUserProfile>(
+      `SELECT ${userProfileColumns} FROM usuarios WHERE id_usuario=$1 LIMIT 1`,
       [userId]
     );
-    const user = rows[0];
+    const user = updatedUser.rows[0];
     if (!user) return res.status(404).json({ message: 'Usuario no encontrado.' });
-    return res.json({ ...user, activo: Boolean(user.activo) });
+    return res.json(user);
   } catch (error: unknown) {
-    const code = typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code)
-      : '';
-    if (code === 'ER_DUP_ENTRY') return res.status(409).json({ message: 'La cédula o el correo ya están registrados.' });
+    const code = getDatabaseErrorCode(error);
+    if (code === '23505') return res.status(409).json({ message: 'La cédula o el correo ya están registrados.' });
     console.error('Error al actualizar el perfil del usuario:', error);
     return res.status(500).json({ message: 'No fue posible actualizar el perfil del usuario.' });
   }
@@ -225,17 +219,17 @@ router.post('/api/clientes/:id/password', auth, admin, async (req, res) => {
     return res.status(400).json({ message: WEAK_PASSWORD_MESSAGE });
   }
 
-  const [result] = await pool.execute<mysql.ResultSetHeader>(
-    'UPDATE usuarios SET password_hash=? WHERE id_usuario=? AND rol <> \'admin\'',
+  const result = await pool.query(
+    "UPDATE usuarios SET password_hash=$1 WHERE id_usuario=$2 AND rol <> 'admin'",
     [await bcrypt.hash(password.trim(), 12), userId]
   );
-  if (result.affectedRows === 0) return res.status(404).json({ message: 'Usuario no encontrado.' });
+  if (result.rowCount === 0) return res.status(404).json({ message: 'Usuario no encontrado.' });
   res.json({ ok: true });
 });
 
 /** GET /api/clientes */
 router.get('/api/clientes', auth, admin, async (_req, res) => {
-  const [rows] = await pool.query(
+  const result = await pool.query(
     `SELECT u.id_usuario,u.cedula,u.nombre_completo,u.telefono,f.id_finca,f.nombre AS finca
      FROM usuarios u
      LEFT JOIN usuario_finca uf ON uf.id_usuario=u.id_usuario
@@ -243,7 +237,7 @@ router.get('/api/clientes', auth, admin, async (_req, res) => {
      WHERE u.rol <> 'admin'
      ORDER BY u.nombre_completo`
   );
-  res.json(rows);
+  res.json(result.rows);
 });
 
 export default router;

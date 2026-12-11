@@ -2,7 +2,6 @@
  * Ruta del Asistente de Cacao con Gemini y contexto actualizado de la finca autorizada.
  */
 import { GoogleGenAI } from '@google/genai';
-import type { RowDataPacket } from 'mysql2/promise';
 import { pool } from '../config';
 import { auth, canAccessFinca, createAsyncRouter } from '../middleware/auth';
 import type { AuthRequest } from '../middleware/auth';
@@ -10,12 +9,13 @@ import type { AuthRequest } from '../middleware/auth';
 const router = createAsyncRouter();
 
 type CacaoChatHistoryItem = { role: 'user' | 'model'; texto: string };
+type AssistantContextRow = Record<string, unknown>;
 
 const cacaoAssistantSystemInstruction = (context: {
   finca: Record<string, unknown> | null;
-  inventario: RowDataPacket | null;
-  ventas: RowDataPacket[];
-  labores: RowDataPacket[];
+  inventario: AssistantContextRow | null;
+  ventas: AssistantContextRow[];
+  labores: AssistantContextRow[];
 }) => `Eres el Asistente de Cacao de AppCacao, experto en producción y gestión cacaotera en Colombia.
 Responde siempre en español de Colombia, con lenguaje claro, práctico, amable y conciso.
 Ayuda con fermentación, secado, podas, abonado, fumigación responsable, control de calidad y manejo de cacao en buen y mal estado.
@@ -74,33 +74,33 @@ router.post('/api/asistente/chat', auth, async (req: AuthRequest, res) => {
 
   let context: {
     finca: Record<string, unknown> | null;
-    inventario: RowDataPacket | null;
-    ventas: RowDataPacket[];
-    labores: RowDataPacket[];
+    inventario: AssistantContextRow | null;
+    ventas: AssistantContextRow[];
+    labores: AssistantContextRow[];
   } = { finca: null, inventario: null, ventas: [], labores: [] };
 
   if (fincaId !== null) {
     try {
-      const [[farms], [inventory], [sales], [labors]] = await Promise.all([
-        pool.execute<RowDataPacket[]>('SELECT id_finca,nombre,municipio,vereda FROM fincas WHERE id_finca=? LIMIT 1', [fincaId]),
-        pool.execute<RowDataPacket[]>(
+      const [farms, inventory, sales, labors] = await Promise.all([
+        pool.query<AssistantContextRow>('SELECT id_finca,nombre,municipio,vereda FROM fincas WHERE id_finca=$1 LIMIT 1', [fincaId]),
+        pool.query<AssistantContextRow>(
           `SELECT total_kilos,total_recolectado,total_vendido,kilos_buen_estado,kilos_mal_estado
-           FROM vw_inventario_resumen_finca WHERE id_finca=? LIMIT 1`,
+           FROM vw_inventario_resumen_finca WHERE id_finca=$1 LIMIT 1`,
           [fincaId]
         ),
-        pool.execute<RowDataPacket[]>(
+        pool.query<AssistantContextRow>(
           `SELECT fecha_venta,cliente_nombre,codigo_tipo_producto,estado_calidad_vendido,
                   kilos_vendidos,total_venta,estado_pago
            FROM vw_historial_ventas_limpio
-           WHERE id_finca=?
+           WHERE id_finca=$1
            ORDER BY fecha_venta DESC,id_venta DESC
            LIMIT 5`,
           [fincaId]
         ),
-        pool.execute<RowDataPacket[]>(
+        pool.query<AssistantContextRow>(
           `SELECT titulo,tipo_labor,proxima_fecha,nombre_zona,dias_restantes,prioridad_alerta,notas
            FROM vw_calendario_alertas
-           WHERE id_finca=? AND estado='pendiente'
+           WHERE id_finca=$1 AND estado='pendiente'
              AND dias_restantes <= notificar_dias_antes
            ORDER BY proxima_fecha,titulo
            LIMIT 20`,
@@ -108,13 +108,13 @@ router.post('/api/asistente/chat', auth, async (req: AuthRequest, res) => {
         )
       ]);
       context = {
-        finca: farms[0] || null,
-        inventario: inventory[0] || null,
-        ventas: sales,
-        labores: labors
+        finca: farms.rows[0] || null,
+        inventario: inventory.rows[0] || null,
+        ventas: sales.rows,
+        labores: labors.rows
       };
     } catch {
-      console.error('No fue posible consultar el contexto del asistente en MySQL.');
+      console.error('No fue posible consultar el contexto del asistente en PostgreSQL.');
       return res.status(503).json({ message: 'No fue posible consultar los datos actuales de la finca. Intenta de nuevo.' });
     }
   }
